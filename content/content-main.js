@@ -60,6 +60,9 @@ async function handleContentMessage(message) {
       return highlightField(message.fieldIndex);
     case 'ping':
       return { success: true, ready: true };
+    case 'toggleHUD':
+      toggleStealthHUD();
+      return { success: true };
     default:
       return { success: false, error: `Unknown action: ${message.action}` };
   }
@@ -1258,13 +1261,34 @@ function grabExamQuestionFromPage() {
 
   for (const s of selectors) {
     const el = document.querySelector(s);
-    if (el && !stealthHost.contains(el)) {
+    if (el && (!stealthHost || !stealthHost.contains(el))) {
       const text = el.innerText ? el.innerText.trim() : '';
       if (text.length > 30 && (text.includes('Problem Statement') || text.includes('Constraints') || text.includes('Input Format') || text.includes('Output Format') || text.includes('Sample Input'))) {
         return text;
       }
     }
   }
+
+  // Also check same-origin child iframes for exam questions
+  try {
+    const iframes = document.querySelectorAll('iframe, frame');
+    for (const ifr of iframes) {
+      try {
+        const iDoc = ifr.contentDocument || ifr.contentWindow?.document;
+        if (iDoc) {
+          for (const s of selectors) {
+            const el = iDoc.querySelector(s);
+            if (el) {
+              const text = el.innerText ? el.innerText.trim() : '';
+              if (text.length > 30 && (text.includes('Problem Statement') || text.includes('Constraints') || text.includes('Input Format') || text.includes('Output Format') || text.includes('Sample Input'))) {
+                return text;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    }
+  } catch (e) {}
 
   // Headings check: e.g. "Problem Statement"
   const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4, h5, h6, strong, b, div, p')).filter(el => {
@@ -2447,6 +2471,10 @@ function createStealthHUD() {
 }
 
 function showStealthHUD() {
+  if (window !== window.top) {
+    toggleStealthHUD();
+    return;
+  }
   if (!stealthHost) createStealthHUD();
   if (stealthHost) {
     stealthHost.style.display = 'block';
@@ -2461,11 +2489,29 @@ function hideStealthHUD() {
 }
 
 function toggleStealthHUD() {
+  if (window !== window.top) {
+    try {
+      window.top.postMessage({ type: 'SMARTPASTE_TOGGLE_HUD' }, '*');
+    } catch (e) {}
+    try {
+      chrome.runtime.sendMessage({ action: 'toggleHUDInTab' }).catch(() => {});
+    } catch (e) {}
+    return;
+  }
   if (!stealthHost || stealthHost.style.display === 'none') {
     showStealthHUD();
   } else {
     hideStealthHUD();
   }
+}
+
+// Top-level window listens for toggle requests from child editor iframes:
+if (window === window.top) {
+  window.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'SMARTPASTE_TOGGLE_HUD') {
+      toggleStealthHUD();
+    }
+  });
 }
 
 // Global stealth keyboard & mouse triggers (Universal across Windows, Linux Ubuntu, and Mac):
