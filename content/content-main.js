@@ -1723,7 +1723,10 @@ function createStealthHUD() {
   style.textContent = `
     * { box-sizing: border-box; margin: 0; padding: 0; }
     .hud-window {
-      width: 380px;
+      width: min(380px, calc(100vw - 20px));
+      max-height: calc(100vh - 40px);
+      display: flex;
+      flex-direction: column;
       background: #0b0f19;
       color: #e2e8f0;
       border: 1px solid rgba(255, 255, 255, 0.15);
@@ -1809,7 +1812,7 @@ function createStealthHUD() {
       display: flex;
       flex-direction: column;
       gap: 10px;
-      max-height: 480px;
+      max-height: calc(100vh - 120px);
       overflow-y: auto;
     }
     .hud-row-top {
@@ -2199,7 +2202,32 @@ function createStealthHUD() {
         if (solutionBox) solutionBox.textContent = stealthLastSolution;
       } else {
         const err = res?.error || 'Failed to generate solution. Check Gemini API key in Settings.';
-        if (solutionBox) solutionBox.textContent = 'Error: ' + err;
+        if (solutionBox) {
+          if (err.toLowerCase().includes('api key') || err.toLowerCase().includes('missing')) {
+            solutionBox.innerHTML = `
+              <div style="color: #f87171; margin-bottom: 6px;">Gemini API key missing on this computer!</div>
+              <div style="display: flex; gap: 5px;">
+                <input type="password" id="hudInlineApiKey" placeholder="Paste Gemini API key (AIzaSy...)" style="flex: 1; background: #0f172a; border: 1px solid #3b82f6; border-radius: 4px; color: #fff; padding: 4px 8px; font-size: 11px;">
+                <button type="button" id="hudSaveInlineKeyBtn" style="background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">Save</button>
+              </div>
+            `;
+            const saveBtnEl = stealthShadow.getElementById('hudSaveInlineKeyBtn');
+            const keyInputEl = stealthShadow.getElementById('hudInlineApiKey');
+            saveBtnEl?.addEventListener('click', async () => {
+              const newKey = keyInputEl?.value?.trim();
+              if (!newKey) return;
+              saveBtnEl.textContent = 'Saving...';
+              await chrome.runtime.sendMessage({
+                action: 'saveSettings',
+                settings: { apiKeys: { gemini: newKey } }
+              });
+              solutionBox.textContent = 'Key saved! Retrying Gemini...';
+              stealthShadow.getElementById('hudSolveBtn')?.click();
+            });
+          } else {
+            solutionBox.textContent = 'Error: ' + err;
+          }
+        }
       }
     } catch (err) {
       if (solutionBox) solutionBox.textContent = 'Error: ' + err.message;
@@ -2440,25 +2468,55 @@ function toggleStealthHUD() {
   }
 }
 
-// Global stealth keyboard triggers:
-// 1. Alt + S  OR  Ctrl + Shift + S  -> Toggle In-Page Fullscreen Stealth HUD
-// 2. Alt + H  OR  Escape            -> Instant Panic Hide
-document.addEventListener('keydown', (e) => {
-  // Toggle HUD: Alt + S or Ctrl + Shift + S
-  if ((e.altKey && (e.key === 's' || e.key === 'S')) || (e.ctrlKey && e.shiftKey && (e.key === 'S' || e.key === 's'))) {
+// Global stealth keyboard & mouse triggers (Universal across Windows, Linux Ubuntu, and Mac):
+// 1. Alt + S  OR  Ctrl + Shift + S  OR  Ctrl + Alt + S  OR  F2  -> Toggle In-Page Fullscreen Stealth HUD
+// 2. Alt + H  OR  Escape  OR  Ctrl + Alt + H                  -> Instant Panic Hide
+// 3. Triple-click invisible top-right 12px corner              -> Emergency Mouse Trigger
+function handleGlobalStealthKey(e) {
+  // Toggle HUD
+  const isToggle = (e.altKey && (e.key === 's' || e.key === 'S')) ||
+                   (e.ctrlKey && e.shiftKey && (e.key === 'S' || e.key === 's')) ||
+                   (e.ctrlKey && e.altKey && (e.key === 's' || e.key === 'S')) ||
+                   (e.key === 'F2');
+  if (isToggle) {
     e.preventDefault();
     e.stopImmediatePropagation();
     toggleStealthHUD();
     return;
   }
 
-  // Panic Hide: Alt + H or Escape (when HUD is open)
-  if ((e.altKey && (e.key === 'h' || e.key === 'H')) || (e.key === 'Escape' && stealthHost && stealthHost.style.display !== 'none')) {
+  // Panic Hide
+  const isHide = (e.altKey && (e.key === 'h' || e.key === 'H')) ||
+                 (e.ctrlKey && e.altKey && (e.key === 'h' || e.key === 'H')) ||
+                 (e.key === 'Escape' && stealthHost && stealthHost.style.display !== 'none');
+  if (isHide) {
     e.preventDefault();
     e.stopImmediatePropagation();
     hideStealthHUD();
     return;
   }
-}, true);
+}
+
+window.addEventListener('keydown', handleGlobalStealthKey, true);
+document.addEventListener('keydown', handleGlobalStealthKey, true);
+
+// Invisible corner trigger (Triple-click top-right corner as emergency backup on restricted lab PCs)
+try {
+  const mouseTrigger = document.createElement('div');
+  mouseTrigger.id = 'smartpaste-stealth-corner-trigger';
+  mouseTrigger.style.cssText = 'position:fixed;top:0;right:0;width:12px;height:12px;z-index:2147483646;opacity:0;cursor:default;pointer-events:auto;';
+  let cornerClicks = 0;
+  let cornerTimer = null;
+  mouseTrigger.addEventListener('click', (e) => {
+    cornerClicks++;
+    clearTimeout(cornerTimer);
+    cornerTimer = setTimeout(() => { cornerClicks = 0; }, 700);
+    if (cornerClicks >= 3) {
+      cornerClicks = 0;
+      toggleStealthHUD();
+    }
+  });
+  document.documentElement.appendChild(mouseTrigger);
+} catch (e) {}
 
 })();
