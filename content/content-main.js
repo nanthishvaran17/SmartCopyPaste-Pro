@@ -94,7 +94,7 @@ function scanPage() {
     const paragraphs = extractParagraphs(mainContent);
     const codeBlocks = extractCodeBlocks();
     const lists = extractLists();
-    const questions = extractQuestionsFromDOM();
+    const questions = extractQuestionsFromDOM(mainContent);
 
     const result = {
       title: document.title,
@@ -171,7 +171,7 @@ function extractHeadings() {
   const seen = new Set();
   const selectors = 'h1, h2, h3, h4, h5, h6, [role="heading"], [data-cy="question-title"], .text-title-large a, [class*="problem-title"]';
   document.querySelectorAll(selectors).forEach((el) => {
-    if (isHiddenOrTemplate(el) || isNavElement(el)) return;
+    if (!(el instanceof HTMLElement) || isHiddenOrTemplate(el) || isNavElement(el)) return;
     const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
     if (!text || text.length < 2) return;
     const key = text.toLowerCase();
@@ -206,7 +206,7 @@ function extractParagraphs(fallbackContent) {
   ].join(', ');
 
   document.querySelectorAll(selectors).forEach((el) => {
-    if (isHiddenOrTemplate(el) || isNavElement(el)) return;
+    if (!(el instanceof HTMLElement) || isHiddenOrTemplate(el) || isNavElement(el)) return;
     const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
     if (text.length >= 12 && !seen.has(text)) {
       seen.add(text);
@@ -321,8 +321,10 @@ function extractCodeBlocks() {
 function extractLists() {
   const lists = [];
   document.querySelectorAll('ul, ol').forEach(el => {
-    if (isHiddenOrTemplate(el) || isNavElement(el)) return;
-    const items = Array.from(el.querySelectorAll('li')).map(li => li.innerText.trim()).filter(t => t.length > 0);
+    if (!(el instanceof HTMLElement) || isHiddenOrTemplate(el) || isNavElement(el)) return;
+    const items = Array.from(el.querySelectorAll('li'))
+      .map(li => (li.innerText || li.textContent || '').trim())
+      .filter(t => t.length > 0);
     if (items.length > 1) lists.push(items);
   });
   return lists;
@@ -338,13 +340,13 @@ function extractQuestions() {
   }
 }
 
-function extractQuestionsFromDOM() {
+function extractQuestionsFromDOM(precomputedContent) {
   const questions = [];
   const seen = new Set();
   
   // Strategy 1: Numbered questions (1. Question text, 1) Question text, Q1. etc.)
-  const fullText = extractMainContent();
-  const lines = fullText.split('\n').map(l => l.trim()).filter(Boolean);
+  const fullText = typeof precomputedContent === 'string' ? precomputedContent : extractMainContent();
+  const lines = fullText.split('\n').map(l => (l || '').trim()).filter(Boolean);
   
   const numberedQuestionRegex = /^(?:Q?\.?\s*)?(\d+)[\.\):\-]\s+(.+\??\s*)$/;
   const optionRegex = /^([A-Da-d])[\.\):\-]\s+(.+)$/;
@@ -419,20 +421,25 @@ function extractQuestionsFromDOM() {
   
   questionSelectors.forEach(sel => {
     document.querySelectorAll(sel).forEach(el => {
-      if (isNavElement(el)) return;
-      const text = el.innerText.trim();
+      if (!(el instanceof HTMLElement) || isHiddenOrTemplate(el) || isNavElement(el)) return;
+      const text = (el.innerText || el.textContent || '').trim();
       const key = text.substring(0, 50);
       if (!seen.has(key) && text.length > 10) {
         seen.add(key);
         const optionEls = el.querySelectorAll('li, .option, [class*="option"], [class*="choice"]');
-        const options = Array.from(optionEls).map((opt, idx) => ({
-          letter: String.fromCharCode(65 + idx),
-          text: opt.innerText.trim()
-        })).filter(o => o.text.length > 0);
+        const options = Array.from(optionEls)
+          .filter(opt => opt instanceof HTMLElement)
+          .map((opt, idx) => ({
+            letter: String.fromCharCode(65 + idx),
+            text: (opt.innerText || opt.textContent || '').trim()
+          }))
+          .filter(o => o.text.length > 0);
         
+        const firstLine = (text.split('\n')[0] || '').trim();
+        if (!firstLine) return;
         questions.push({
           number: questions.length + 1,
-          text: text.split('\n')[0].trim(),
+          text: firstLine,
           options,
           type: options.length > 1 ? 'mcq' : 'open',
           confidence: 0.90,
