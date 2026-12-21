@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 124" width="880" height="124" role="img" aria-label="SmartPaste Pro 3-Stage Pipeline: Problem Grabber to Gemini 2.5 Solver to Monaco Auto-Typer">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#131c2e" />
+      <stop offset="100%" stop-color="#0d1322" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer container -->
+  <rect x="1" y="1" width="878" height="122" rx="14" fill="url(#bgGrad)" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Stage 1 -->
+  <rect x="20" y="18" width="244" height="88" rx="10" fill="url(#cardGrad)" stroke="#23324d" stroke-width="1.2" />
+  <circle cx="42" cy="40" r="5" fill="#06b6d4">
+    <animate attributeName="opacity" values="1;0.4;1" dur="2.2s" repeatCount="indefinite" />
+  </circle>
+  <text x="56" y="44" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">STAGE 01</text>
+  <text x="36" y="69" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Platform Grabber</text>
+  <text x="36" y="89" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">LeetCode · HackerRank · GFG · CF</text>
+
+  <!-- Connector 1 -> 2 -->
+  <line x1="270" y1="62" x2="312" y2="62" stroke="#334155" stroke-width="2" stroke-dasharray="4 4" />
+  <polygon points="310,57 318,62 310,67" fill="#3b82f6" />
+  <circle cx="272" cy="62" r="3.5" fill="#38bdf8">
+    <animate attributeName="cx" values="272;310" dur="1.4s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0;1;1;0" dur="1.4s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Stage 2 -->
+  <rect x="318" y="18" width="244" height="88" rx="10" fill="url(#cardGrad)" stroke="#2563eb" stroke-opacity="0.6" stroke-width="1.4" />
+  <circle cx="340" cy="40" r="5" fill="#3b82f6">
+    <animate attributeName="opacity" values="1;0.35;1" dur="1.8s" repeatCount="indefinite" />
+  </circle>
+  <text x="354" y="44" fill="#60a5fa" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">STAGE 02</text>
+  <text x="334" y="69" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Gemini 2.5 Verified Solve</text>
+  <text x="334" y="89" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">SSE Stream · O(N) Optimal · Guarded</text>
+
+  <!-- Connector 2 -> 3 -->
+  <line x1="568" y1="62" x2="610" y2="62" stroke="#334155" stroke-width="2" stroke-dasharray="4 4" />
+  <polygon points="608,57 616,62 608,67" fill="#10b981" />
+  <circle cx="570" cy="62" r="3.5" fill="#34d399">
+    <animate attributeName="cx" values="570;608" dur="1.4s" begin="0.7s" repeatCount="indefinite" />
+    <animate attributeName="opacity" values="0;1;1;0" dur="1.4s" begin="0.7s" repeatCount="indefinite" />
+  </circle>
+
+  <!-- Stage 3 -->
+  <rect x="616" y="18" width="244" height="88" rx="10" fill="url(#cardGrad)" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.4" />
+  <circle cx="638" cy="40" r="5" fill="#10b981">
+    <animate attributeName="opacity" values="1;0.4;1" dur="2.0s" repeatCount="indefinite" />
+  </circle>
+  <text x="652" y="44" fill="#34d399" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="0.8">STAGE 03</text>
+  <text x="632" y="69" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700">Universal Auto-Typer</text>
+  <text x="632" y="89" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">Monaco Anti-Staircase · 15,000 WPM</text>
+</svg>
