@@ -241,7 +241,7 @@ function showEditClipDialog(item) {
 let themeToggledByUser = false;
 
 function applyPopupSize(size) {
-  const valid = ['compact', 'standard', 'wide'].includes(size) ? size : 'standard';
+  const valid = ['standard', 'medium', 'wide'].includes(size) ? size : 'standard';
   if (valid === 'standard') {
     document.documentElement.removeAttribute('data-size');
   } else {
@@ -252,7 +252,7 @@ function applyPopupSize(size) {
   if (sel && sel.value !== valid) sel.value = valid;
   const sizeBtn = $('headerSizeBtn');
   if (sizeBtn) {
-    sizeBtn.title = valid === 'wide' ? 'Switch to Studio Size (600px)' : 'Switch to Wide Size (740px)';
+    sizeBtn.title = valid === 'wide' ? 'Switch to Compact Size (410px)' : 'Switch to Wide Size (620px)';
     sizeBtn.classList.toggle('active', valid === 'wide');
   }
 }
@@ -282,7 +282,7 @@ function initTheme() {
     const next = cur === 'wide' ? 'standard' : 'wide';
     applyPopupSize(next);
     sendBG('saveSettings', { settings: { popupSize: next } }).catch(() => {});
-    showToast(next === 'wide' ? 'Wide Mode (740 x 598)' : 'Studio Mode (600 x 598)', 'info', 1400);
+    showToast(next === 'wide' ? 'Wide Mode (620 x 590)' : 'Compact Mode (410 x 495)', 'info', 1400);
   });
 
   const themeToggle = $('themeToggle');
