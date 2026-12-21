@@ -35,6 +35,7 @@ runTest('Manifest V3 structure and permissions verification', () => {
   assert.ok(fs.existsSync(manifestPath), 'manifest.json must exist');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   assert.strictEqual(manifest.manifest_version, 3, 'Must be Manifest V3');
+  assert.strictEqual(manifest.version, '2.0.0', 'Version must be 2.0.0');
   assert.ok(manifest.permissions.includes('storage'), 'Must include storage permission');
   assert.ok(manifest.permissions.includes('clipboardRead'), 'Must include clipboardRead');
   assert.ok(manifest.permissions.includes('clipboardWrite'), 'Must include clipboardWrite');
@@ -259,7 +260,7 @@ runTest('Typing Engine: Tokenization for Character, Word, Line, and Paragraph mo
 // 9. Data Export / Import Schema Validation
 runTest('Data Architecture: Backup export and import schema fidelity', () => {
   const sampleBackup = {
-    version: '1.0.0',
+    version: '2.0.0',
     exportedAt: new Date().toISOString(),
     clipboard_history: [
       {
@@ -280,7 +281,7 @@ runTest('Data Architecture: Backup export and import schema fidelity', () => {
 
   const serialized = JSON.stringify(sampleBackup);
   const deserialized = JSON.parse(serialized);
-  assert.strictEqual(deserialized.version, '1.0.0');
+  assert.strictEqual(deserialized.version, '2.0.0');
   assert.strictEqual(deserialized.clipboard_history[0].text, 'Sample clipboard entry');
   assert.strictEqual(deserialized.settings.theme, 'dark');
 });

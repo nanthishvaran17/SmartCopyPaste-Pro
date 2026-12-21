@@ -2344,7 +2344,7 @@ function createStealthHUD() {
         {
           provider: 'gemini',
           language: detectedLang || 'auto',
-          style: 'concise',
+          style: 'stealth',
           prompt
         },
         (partialText) => {

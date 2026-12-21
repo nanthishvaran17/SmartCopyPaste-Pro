@@ -1190,7 +1190,7 @@ body::-webkit-scrollbar {
 
 .easy-progress-track {
   height: 5px;
-  background: var(--surface-solid);
+  background: var(--input-border);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -2091,7 +2091,7 @@ body::-webkit-scrollbar {
 
 .field-item {
   padding: 8px 12px;
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -2115,8 +2115,8 @@ body::-webkit-scrollbar {
   font-weight: 600;
   background: rgba(37, 99, 235, 0.1);
   color: var(--primary);
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
   text-transform: uppercase;
 }
 
@@ -2131,7 +2131,7 @@ body::-webkit-scrollbar {
 .progress-bar-wrap {
   flex: 1;
   height: 6px;
-  background: var(--surface);
+  background: var(--input-border);
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -2162,7 +2162,7 @@ body::-webkit-scrollbar {
 .live-stat {
   text-align: center;
   padding: 8px 4px;
-  background: var(--surface);
+  background: var(--surface-solid);
   border-radius: var(--radius-sm);
   border: 1px solid var(--card-border);
 }
@@ -2192,7 +2192,7 @@ body::-webkit-scrollbar {
   padding: 6px;
   margin-bottom: 10px;
   background: rgba(37, 99, 235, 0.08);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(37, 99, 235, 0.18);
 }
 
@@ -2206,7 +2206,7 @@ body::-webkit-scrollbar {
 /* ─── Result Items ─────────────────────────────────────────────────────────── */
 .result-item {
   padding: 8px 12px;
-  background: var(--surface);
+  background: var(--surface-solid);
   border-radius: var(--radius-sm);
   font-size: 11.5px;
   color: var(--text);
@@ -2791,7 +2791,7 @@ body::-webkit-scrollbar {
   font-size: 11.5px;
   color: var(--text-secondary);
   line-height: 1.4;
-  background: var(--surface);
+  background: var(--surface-solid);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
@@ -2816,10 +2816,10 @@ body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  background: var(--surface);
+  padding: 5px 10px;
+  background: var(--surface-solid);
   border: 1px solid var(--card-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-sm);
   font-size: 11px;
   color: var(--text-muted);
   font-family: var(--font-mono);
@@ -2860,15 +2860,15 @@ body::-webkit-scrollbar {
 }
 
 .storage-usage {
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
 .storage-bar-wrap {
   height: 6px;
-  background: var(--surface);
+  background: var(--input-border);
   border-radius: var(--radius-full);
   overflow: hidden;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 
 .storage-bar {
@@ -2876,6 +2876,19 @@ body::-webkit-scrollbar {
   background: var(--primary);
   border-radius: var(--radius-full);
   transition: width 0.3s ease;
+}
+
+.setting-row--block .btn-group {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.setting-row--block .btn-group .btn {
+  justify-content: center;
+  padding: 7px 8px;
+  font-size: 11px;
 }
 
 .storage-label {

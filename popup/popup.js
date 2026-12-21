@@ -3036,7 +3036,9 @@ async function loadSettings() {
 
     const usage = await sendBG('getStorageUsage');
     if (usage && usage.success) {
-      const pct = Math.min(100, (usage.bytesUsed / usage.bytesTotal) * 100);
+      const pct = usage.bytesUsed > 0
+        ? Math.max(1.5, Math.min(100, (usage.bytesUsed / usage.bytesTotal) * 100))
+        : 0;
       if ($('storageBar')) $('storageBar').style.width = `${pct}%`;
       const kb = Math.round(usage.bytesUsed / 1024);
       const totalKb = Math.round(usage.bytesTotal / 1024);

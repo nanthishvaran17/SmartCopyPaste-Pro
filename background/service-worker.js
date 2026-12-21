@@ -828,7 +828,7 @@ async function exportData(types = ['all']) {
     success: true,
     data: {
       exportedAt: new Date().toISOString(),
-      version: '1.0.0',
+      version: '2.0.0',
       ...data
     }
   };
@@ -924,10 +924,9 @@ function formatProfessionalOutput(text) {
   if (!text) return '';
   let cleaned = text.trim();
 
-  // If the output is enclosed in a markdown code fence, extract the code cleanly
-  const codeBlockMatch = cleaned.match(/^```(?:[a-zA-Z0-9_#+-]+)?\s*([\s\S]*?)```$/);
-  if (codeBlockMatch) {
-    cleaned = codeBlockMatch[1].trim();
+  // Strip opening/closing markdown code fences cleanly (works both mid-stream and complete)
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```[a-zA-Z0-9_#+-]*[ \t]*\r?\n?/, '').replace(/\r?\n?```\s*$/, '');
   }
 
   // Remove markdown bold and italic formatting asterisks: **text** -> text, *text* -> text
@@ -1053,7 +1052,7 @@ function buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThink
   const generationConfig = {
     temperature: 0.15,
     topP: 0.9,
-    maxOutputTokens: 2048
+    maxOutputTokens: 4096
   };
   if (allowThinkingConfig && is25) {
     // Zero thinking budget on Flash gives sub-second responses; light budget on Pro keeps speed + reasoning
@@ -1212,7 +1211,9 @@ function buildGeminiSystemPrompt(settings, options = {}) {
     parts.push(`Write strictly in ${language}.`);
   }
 
-  if (style === 'code-only') {
+  if (style === 'stealth') {
+    parts.push('If this is a coding problem, output ONLY complete, runnable code with no comments, no markdown fences, and no prose. If it is an MCQ, math, or short question, give only the exact final answer concisely.');
+  } else if (style === 'code-only') {
     parts.push('Output ONLY complete, runnable code with no comments, no markdown fences, and no prose.');
   } else if (style === 'clean-comments') {
     parts.push('Output clean runnable code with brief inline comments and no prose.');
@@ -1287,8 +1288,8 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
     return callGeminiModel(model, key, effectiveSystemPrompt, prompt, true, externalControllers, signal);
   };
 
-  // Hedged Fast-Race on top 2 models: if primary takes >600ms to stream/respond, launch backup in parallel
-  if (staticCandidates.length >= 2) {
+  // Hedged Fast-Race on top 2 models when in Auto mode: if primary takes >600ms, launch backup in parallel
+  if (effectiveModelPref === 'auto' && staticCandidates.length >= 2) {
     const firstModel = staticCandidates[0];
     const secondModel = staticCandidates[1];
     const winner = await new Promise((resolve) => {
