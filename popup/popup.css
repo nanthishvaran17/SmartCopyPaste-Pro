@@ -1697,117 +1697,179 @@ body::-webkit-scrollbar {
   flex: 1;
 }
 
-/* ─── Speed Presets Grid (Symmetrical 4x2 Tactile Squircle Keys) ────────────── */
+/* ─── Speed Presets Grid (Clean 4x2 Segmented Strip) ──────────────────────── */
 .speed-presets-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 4px;
+  background: var(--surface-solid);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
 }
 
 .preset-btn {
-  background: var(--surface);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-sm);
-  padding: 6px 3px;
-  font-size: 11px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  height: 27px;
+  padding: 0 4px;
+  font-size: 10.5px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--text-muted);
   cursor: pointer;
   text-align: center;
+  white-space: nowrap;
   transition: all var(--transition);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-height: 44px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .preset-btn:hover {
-  border-color: var(--card-border-hover);
-  background: var(--surface-hover);
-  transform: translateY(-1px);
-}
-
-.preset-btn:active {
-  transform: scale(0.96);
+  color: var(--text);
 }
 
 .preset-btn.active {
-  border-color: #1d4ed8 !important;
-  background: #2563eb !important;
-  color: #ffffff !important;
-  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.4) !important;
+  border-color: var(--card-border);
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.preset-val {
-  font-size: 9px;
-  font-weight: 500;
+[data-theme="dark"] .preset-btn.active {
+  background: #232938;
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #60a5fa;
+}
+
+.preset-btn:active {
+  transform: scale(0.97);
+}
+
+.typing-compact-card {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+.typing-textarea-clean {
+  min-height: 68px;
+  max-height: 110px;
+  resize: none !important;
+  padding: 8px 10px;
+}
+
+.typing-textarea-clean::-webkit-resizer {
+  display: none !important;
+}
+
+.btn-link-toggle {
+  background: transparent;
+  border: none;
+  color: var(--primary);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.btn-link-toggle:hover {
+  background: rgba(37, 99, 235, 0.08);
+}
+
+.speed-config-drawer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--card-border);
+}
+
+.delay-pair-inputs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.delay-pair-inputs .input--sm {
+  width: 62px;
+  height: 28px;
+}
+
+.delay-pair-sep {
+  font-size: 11px;
   color: var(--text-muted);
 }
 
-.preset-btn.active .preset-val {
-  color: rgba(255, 255, 255, 0.9) !important;
+.target-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
 }
 
-/* Subtle distinctive styling for high speeds */
-.preset-btn--sonic {
-  border-color: rgba(14, 165, 233, 0.3);
-}
-.preset-btn--hyper {
-  border-color: rgba(168, 85, 247, 0.3);
-}
-.preset-btn--god {
-  border-color: rgba(245, 158, 11, 0.35);
-}
-.preset-btn--max {
-  border-color: rgba(239, 68, 68, 0.35);
-}
-.preset-btn--instant {
-  border-color: rgba(16, 185, 129, 0.35);
+.target-actions-grid .btn {
+  justify-content: center;
+  height: 30px;
 }
 
-.preset-btn--sonic:hover { border-color: rgba(14, 165, 233, 0.6); }
-.preset-btn--hyper:hover { border-color: rgba(168, 85, 247, 0.6); }
-.preset-btn--god:hover { border-color: rgba(245, 158, 11, 0.7); }
-.preset-btn--max:hover { border-color: rgba(239, 68, 68, 0.7); }
-.preset-btn--instant:hover { border-color: var(--accent-emerald); }
+.typing-target-pill {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--surface-solid);
+  border: 1px solid var(--card-border);
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+}
 
-/* ─── Mode Selector (Five Grid) ────────────────────────────────────────────── */
+.btn-typing-go {
+  height: 36px;
+  font-size: 12.5px;
+}
+
+/* ─── Mode Selector (Compact Segmented Strip) ─────────────────────────────── */
 .mode-selector--five {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
+  gap: 3px;
+  background: var(--surface-solid);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 3px;
 }
 
 .mode-option {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
-  padding: 6px 4px;
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-sm);
+  height: 27px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
   cursor: pointer;
   transition: all var(--transition);
-  background: var(--surface-solid);
+  background: transparent;
   text-align: center;
 }
 
 .mode-option:hover {
-  background: var(--surface-hover);
-  border-color: var(--card-border-hover);
+  color: var(--text);
 }
 
 .mode-option:has(input:checked) {
-  border-color: var(--primary);
-  background: rgba(37, 99, 235, 0.09);
-  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.15);
+  border-color: var(--card-border);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
 [data-theme="dark"] .mode-option:has(input:checked) {
-  background: rgba(37, 99, 235, 0.16);
+  background: #232938;
+  border-color: rgba(255, 255, 255, 0.1);
 }
 
 .mode-option input { display: none; }

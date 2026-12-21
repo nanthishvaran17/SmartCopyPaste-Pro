@@ -122,6 +122,20 @@ function downloadText(text, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function downloadPDFReport(data, filename) {
+  if (!window.SmartPastePDF || typeof window.SmartPastePDF.generateReportPDF !== 'function') {
+    throw new Error('PDF generator not loaded.');
+  }
+  const pdfBytes = window.SmartPastePDF.generateReportPDF(data);
+  const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 async function copyToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -2375,9 +2389,10 @@ function updateTypingCharCount() {
   const ta = $('typingText');
   const text = ta ? ta.value : '';
   if ($('typingCharCount')) $('typingCharCount').textContent = text.length;
+  if ($('typingClearBtn')) $('typingClearBtn').style.display = text.length > 0 ? 'inline-flex' : 'none';
   if ($('typingWordCountDisplay')) {
     const words = text.trim() ? text.trim().split(/\s+/).filter(Boolean).length : 0;
-    $('typingWordCountDisplay').textContent = `${words} words`;
+    $('typingWordCountDisplay').textContent = `${words}w`;
   }
 }
 
@@ -2424,6 +2439,9 @@ function loadTypingDefaults() {
     if ($('maxDelay')) $('maxDelay').value = s.maxDelay !== undefined ? s.maxDelay : 120;
     if ($('fixedSpeed')) $('fixedSpeed').checked = s.fixedSpeed === true;
     if ($('pauseDuration')) $('pauseDuration').value = s.pauseDuration || 500;
+    const speedPresetMap = { 60: 'normal', 200: 'wpm200', 500: 'ultra', 1000: 'extreme', 2500: 'turbo', 5000: 'sonic', 10000: 'god' };
+    const matchedPreset = mode === 'instant' ? 'instant' : (speedPresetMap[speed] || '');
+    $$('.preset-btn').forEach((b) => b.classList.toggle('active', b.dataset.preset === matchedPreset));
     updateTypingCharCount();
   });
 }
@@ -2490,6 +2508,8 @@ async function detectFields() {
     const res = await sendContent(tab.id, { action: 'detectInputFields' });
     if (!res || !res.success) throw new Error(res?.error || 'Field detection failed.');
 
+    selectedFieldIndex = null;
+    if (list) list.style.display = 'flex';
     renderFieldsList(res.fields || [], tab.id);
   } catch (err) {
     if (list) list.innerHTML = `<div class="empty-state">Error: ${escapeHtml(err.message)}</div>`;
@@ -2556,10 +2576,7 @@ async function startTyping() {
   const text = $('typingText')?.value;
   if (!text || !text.trim()) {
     showToast('Please enter text to type.', 'warning');
-    return;
-  }
-  if (selectedFieldIndex === null) {
-    showToast('Please select a target field first.', 'warning');
+    $('typingText')?.focus();
     return;
   }
 
@@ -2569,27 +2586,28 @@ async function startTyping() {
     return;
   }
 
+  const mode = document.querySelector('input[name="typingMode"]:checked')?.value || 'character';
+  const speed = parseInt($('typingSpeedSlider')?.value || 60, 10);
   const config = {
     text,
-    mode: document.querySelector('input[name="typingMode"]:checked')?.value || 'character',
-    speed: parseInt($('typingSpeedSlider')?.value || 60),
-    minDelay: parseInt($('minDelay')?.value || 30),
-    maxDelay: parseInt($('maxDelay')?.value || 120),
+    mode,
+    speed,
+    minDelay: parseInt($('minDelay')?.value || 30, 10),
+    maxDelay: parseInt($('maxDelay')?.value || 120, 10),
     fixedSpeed: $('fixedSpeed')?.checked === true,
-    targetIndex: selectedFieldIndex,
-    pauseDuration: parseInt($('pauseDuration')?.value || 500)
+    targetIndex: selectedFieldIndex !== null ? selectedFieldIndex : undefined,
+    pauseDuration: parseInt($('pauseDuration')?.value || 500, 10)
   };
 
   typingState.active = true;
   typingState.paused = false;
 
-  $('typingConfirmCard').style.display = 'none';
-  $('typingProgressCard').style.display = 'block';
+  if ($('typingProgressCard')) $('typingProgressCard').style.display = 'block';
   $('typingProgressBar').style.width = '0%';
   $('typingProgressPct').textContent = '0%';
   $('liveCharsTyped').textContent = '0';
   $('liveWordsTyped').textContent = '0';
-  $('liveSpeed').textContent = `${config.speed}`;
+  $('liveSpeed').textContent = mode === 'instant' ? 'Instant' : `${config.speed}`;
   $('liveETA').textContent = 'Estimating…';
   $('typingStatusBadge').textContent = 'Typing…';
 
@@ -2604,7 +2622,7 @@ async function startTyping() {
     if (res && res.success) {
       completed = !!res.completed;
     } else {
-      showToast(res?.error || 'Could not start typing.', 'error');
+      showToast(res?.error || 'Click inside an editor on the page or use Pick Box first.', 'error');
     }
   } catch (err) {
     showToast(`Typing error: ${err.message}`, 'error');
@@ -2645,6 +2663,59 @@ function initTyping() {
   $('typingText')?.addEventListener('input', () => {
     updateTypingCharCount();
     syncTypingConfirmSummary();
+  });
+
+  $('typingPasteBtn')?.addEventListener('click', async () => {
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      text = '';
+    }
+    if (!text || !text.trim()) {
+      const hist = await sendBG('getClipboardHistory', { filters: { limit: 1 } }).catch(() => null);
+      if (hist && hist.success && hist.items && hist.items.length > 0) text = hist.items[0].text || '';
+    }
+    if (text && text.trim()) {
+      if ($('typingText')) {
+        $('typingText').value = text.trim();
+        updateTypingCharCount();
+        syncTypingConfirmSummary();
+      }
+      showToast('Clipboard pasted!', 'success');
+    } else {
+      showToast('Clipboard is empty.', 'info');
+    }
+  });
+
+  $('typingClearBtn')?.addEventListener('click', () => {
+    if ($('typingText')) {
+      $('typingText').value = '';
+      updateTypingCharCount();
+      syncTypingConfirmSummary();
+      $('typingText').focus();
+    }
+  });
+
+  $('typingFineTuneToggle')?.addEventListener('click', () => {
+    const body = $('typingFineTuneBody');
+    const btn = $('typingFineTuneToggle');
+    if (!body || !btn) return;
+    const isOpen = body.style.display !== 'none';
+    body.style.display = isOpen ? 'none' : 'block';
+    btn.innerHTML = isOpen ? 'Fine Tune &#9662;' : 'Fine Tune &#9652;';
+  });
+
+  $('typingPickBoxBtn')?.addEventListener('click', async () => {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab) return showToast('No active webpage found', 'error');
+      await sendContent(tab.id, { action: 'startTargetPicker' });
+      showToast('Target picker active! Click any box on the page.', 'info');
+      setTimeout(() => window.close(), 500);
+    } catch (err) {
+      showToast('Target picker error: ' + err.message, 'error');
+    }
   });
 
   // Speed Presets
@@ -2830,9 +2901,7 @@ function initTyping() {
 
   $('restartTypingBtn')?.addEventListener('click', () => {
     $('typingProgressCard').style.display = 'none';
-    if (selectedFieldIndex !== null) {
-      $('typingConfirmCard').style.display = 'block';
-    }
+    if ($('typingConfirmCard')) $('typingConfirmCard').style.display = 'block';
     typingState.active = false;
   });
 }
@@ -2992,6 +3061,14 @@ function initHistory() {
       if (targetPanel) targetPanel.classList.add('active');
       loadHistoryTab(tab.dataset.tab);
     });
+  });
+
+  $('exportHistoryPdfBtn')?.addEventListener('click', async () => {
+    const res = await sendBG('exportData', { types: ['all'] });
+    if (res && res.success) {
+      downloadPDFReport(res.data, `smartpaste-report-${Date.now()}.pdf`);
+      showToast('Neat PDF report exported!', 'success');
+    }
   });
 
   $('exportHistoryBtn')?.addEventListener('click', async () => {
@@ -3184,11 +3261,19 @@ function initSettings() {
     }
   });
 
+  $('exportPdfBtn')?.addEventListener('click', async () => {
+    const res = await sendBG('exportData', { types: ['all'] });
+    if (res && res.success) {
+      downloadPDFReport(res.data, `smartpaste-pro-report-${Date.now()}.pdf`);
+      showToast('PDF report exported with header & footer!', 'success');
+    }
+  });
+
   $('exportDataBtn')?.addEventListener('click', async () => {
     const res = await sendBG('exportData', { types: ['all'] });
     if (res && res.success) {
       downloadJSON(res.data, `smartpaste-data-export-${Date.now()}.json`);
-      showToast('Data exported!', 'success');
+      showToast('JSON backup exported!', 'success');
     }
   });
 

@@ -367,17 +367,68 @@ runTest('Service Worker: saveSettings deep-merges apiKeys, Gemini falls back on 
 });
 
 // 15. Syntax check on all extension JS files
-runTest('Syntax validation across background, content, popup, and options scripts', () => {
+runTest('Syntax validation across background, content, popup, options, and shared scripts', () => {
   const { execFileSync } = require('child_process');
   const jsFiles = [
     'background/service-worker.js',
     'content/content-main.js',
     'popup/popup.js',
-    'options/options.js'
+    'options/options.js',
+    'shared/pdf-export.js'
   ];
   for (const rel of jsFiles) {
     execFileSync(process.execPath, ['--check', path.join(__dirname, '..', rel)], { stdio: 'pipe' });
   }
+});
+
+// 16. PDF Report Export Validation (Header, Footer, Pagination, Key Redaction)
+runTest('PDF Export: Generates valid PDF 1.4 with aligned headers, footers, pagination, and redacted keys', () => {
+  const { generateReportPDF } = require(path.join(__dirname, '..', 'shared', 'pdf-export.js'));
+  const sampleExport = {
+    exportedAt: '2026-12-21T15:48:14.636Z',
+    version: '2.0.0',
+    clipboard_history: [
+      {
+        id: '1',
+        category: 'code',
+        text: 'import java.util.*;\npublic class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello");\n  }\n}\n' + '123456,'.repeat(700),
+        wordCount: 50,
+        charCount: 5000,
+        timestamp: '2026-12-21T15:00:00.000Z'
+      }
+    ],
+    scanned_pages: [{ title: 'Example Problem', domain: 'example.com', wordCount: 420, timestamp: '2026-12-21T15:10:00.000Z' }],
+    extracted_questions: [{ number: 1, type: 'mcq', text: 'What is 2 + 2?', options: [{ letter: 'A', text: '3' }, { letter: 'B', text: '4' }] }],
+    typing_sessions: Array.from({ length: 20 }, (_, idx) => ({
+      mode: 'character',
+      speed: 2500,
+      textLength: 500 + idx,
+      completed: idx % 2 === 0,
+      timestamp: '2026-12-21T15:20:00.000Z'
+    })),
+    settings: {
+      theme: 'light',
+      typingMode: 'character',
+      typingSpeed: 60,
+      geminiModel: 'auto',
+      aiLanguage: 'auto',
+      aiStyle: 'code-only',
+      apiKeys: { gemini: 'SECRET_TEST_GEMINI_KEY_VALUE_12345' }
+    }
+  };
+
+  const bytes = generateReportPDF(sampleExport);
+  assert.ok(bytes instanceof Uint8Array && bytes.length > 1500, 'PDF must produce valid non-empty byte stream');
+  const text = Buffer.from(bytes).toString('latin1');
+  assert.ok(text.startsWith('%PDF-1.4\n'), 'Must start with %PDF-1.4');
+  assert.ok(text.trimEnd().endsWith('%%EOF'), 'Must end with %%EOF');
+  assert.ok(text.includes('SmartPaste Pro'), 'Must include aligned brand header');
+  assert.ok(text.includes('Activity, Clipboard & Typing Report'), 'Must include header subtitle');
+  assert.ok(text.includes('100% Local Privacy Report'), 'Must include aligned footer');
+  assert.ok(text.includes('Page 1 of '), 'Must include Page 1 of N in footer');
+  assert.ok(text.includes('Page 2 of '), 'Multi-page export must include Page 2 of N in footer');
+  assert.strictEqual(text.includes('SECRET_TEST_GEMINI_KEY_VALUE_12345'), false, 'PDF must never expose raw API keys');
+  assert.ok(text.includes('Configured \\(Redacted for Security\\)'), 'PDF must show redacted key status');
 });
 
 console.log('\n----------------------------------------------------');

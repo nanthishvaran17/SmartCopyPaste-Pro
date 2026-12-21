@@ -204,7 +204,8 @@
       </div>
       <div class="storage-label" id="storageLabel">Calculating local quota usage…</div>
       <div class="btn-group">
-        <button class="btn btn--secondary" id="exportBtn">Export Complete Backup (JSON)</button>
+        <button class="btn btn--primary" id="exportPdfBtn">Export Report (PDF)</button>
+        <button class="btn btn--secondary" id="exportBtn">Export Backup (JSON)</button>
         <button class="btn btn--secondary" id="importBtn">Restore from Backup (JSON)</button>
         <button class="btn btn--danger" id="clearBtn">Erase All Data</button>
       </div>
@@ -245,6 +246,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="../shared/pdf-export.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

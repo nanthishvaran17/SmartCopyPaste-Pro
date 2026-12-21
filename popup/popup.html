@@ -660,14 +660,19 @@
       <!-- ─── TYPING ENGINE ─── -->
       <section class="section" id="section-typing">
         <div class="section-header">
-          <h2>Typing Engine</h2>
-          <span class="badge badge--code" id="speedTag">Ultra Fast</span>
+          <h2>Auto Typer</h2>
+          <span class="badge" id="speedTag">60 WPM</span>
         </div>
 
-        <div class="card">
+        <!-- 1. TEXT -->
+        <div class="card typing-compact-card">
           <div class="card-header">
             <span>Text to Type</span>
-            <span class="typing-word-badge" id="typingWordCountDisplay">0 words</span>
+            <div class="header-actions">
+              <span class="typing-word-badge" id="typingWordCountDisplay">0w</span>
+              <button type="button" class="btn-step-tool" id="typingPasteBtn" title="Paste from clipboard">Paste</button>
+              <button type="button" class="btn-step-tool btn-step-tool--clear" id="typingClearBtn" title="Clear text" style="display:none">Clear</button>
+            </div>
           </div>
           <div class="saved-loader-wrap custom-clip-picker" id="customClipPicker">
             <button type="button" class="clip-picker-trigger" id="clipPickerTrigger">
@@ -676,7 +681,7 @@
                   <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
                   <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
                 </svg>
-                <span class="clip-picker-selected" id="clipPickerSelectedText">Load from Saved Clipboard Items...</span>
+                <span class="clip-picker-selected" id="clipPickerSelectedText">Load saved clipboard item...</span>
               </div>
               <svg class="clip-picker-arrow" id="clipPickerArrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                 <polyline points="6 9 12 15 18 9"/>
@@ -691,157 +696,122 @@
               </div>
             </div>
             <select class="select-input select--full" id="savedClipSelector" style="display:none">
-              <option value="">Load from Saved Clipboard Items...</option>
+              <option value="">Load saved clipboard item...</option>
             </select>
           </div>
-          <textarea class="textarea" id="typingText" placeholder="Enter, paste, or select text from your saved clipboard items to type into any webpage field..." rows="3"></textarea>
+          <textarea class="textarea typing-textarea-clean" id="typingText" placeholder="Paste or type text to auto-type into your active page field..." rows="3"></textarea>
           <div class="typing-char-count"><span id="typingCharCount">0</span> characters</div>
         </div>
 
-        <div class="card speed-presets-card">
+        <!-- 2. SPEED & MODE -->
+        <div class="card typing-compact-card">
           <div class="card-header">
-            <span>Speed Presets</span>
-            <span class="badge badge--code">60 – 15000 WPM</span>
+            <span>Speed &amp; Mode</span>
+            <button type="button" class="btn-link-toggle" id="typingFineTuneToggle">Fine Tune &#9662;</button>
           </div>
-          <div class="speed-presets-grid">
-            <button type="button" class="preset-btn" data-preset="wpm100">100<span class="preset-val">100 WPM</span></button>
-            <button type="button" class="preset-btn" data-preset="wpm200">200<span class="preset-val">200 WPM</span></button>
-            <button type="button" class="preset-btn" data-preset="ultra">500<span class="preset-val">500 WPM</span></button>
-            <button type="button" class="preset-btn" data-preset="extreme">1000<span class="preset-val">1000 WPM</span></button>
-            <button type="button" class="preset-btn" data-preset="turbo">2500<span class="preset-val">2500 WPM</span></button>
-            <button type="button" class="preset-btn preset-btn--sonic" data-preset="sonic">5000<span class="preset-val">5000 WPM</span></button>
-            <button type="button" class="preset-btn preset-btn--god" data-preset="god">10000<span class="preset-val">10000 WPM</span></button>
-            <button type="button" class="preset-btn preset-btn--instant" data-preset="instant">Instant<span class="preset-val">0 ms Delay</span></button>
-          </div>
-        </div>
 
-        <div class="card">
-          <div class="card-header">Typing Mode</div>
-          <div class="mode-selector mode-selector--five">
+          <div class="speed-presets-grid">
+            <button type="button" class="preset-btn active" data-preset="normal">60 WPM</button>
+            <button type="button" class="preset-btn" data-preset="wpm200">200 WPM</button>
+            <button type="button" class="preset-btn" data-preset="ultra">500 WPM</button>
+            <button type="button" class="preset-btn" data-preset="extreme">1000 WPM</button>
+            <button type="button" class="preset-btn" data-preset="turbo">2500 WPM</button>
+            <button type="button" class="preset-btn" data-preset="sonic">5000 WPM</button>
+            <button type="button" class="preset-btn" data-preset="god">10k WPM</button>
+            <button type="button" class="preset-btn" data-preset="instant">Instant</button>
+          </div>
+
+          <div class="mode-selector mode-selector--five" style="margin-top:8px;">
             <label class="mode-option">
               <input type="radio" name="typingMode" value="character" checked>
-              <span class="mode-label">
-                <span class="mode-name">Character</span>
-                <span class="mode-desc">Per char</span>
-              </span>
+              <span class="mode-label"><span class="mode-name">Char</span></span>
             </label>
             <label class="mode-option">
               <input type="radio" name="typingMode" value="word">
-              <span class="mode-label">
-                <span class="mode-name">Word</span>
-                <span class="mode-desc">Per word</span>
-              </span>
+              <span class="mode-label"><span class="mode-name">Word</span></span>
             </label>
             <label class="mode-option">
               <input type="radio" name="typingMode" value="line">
-              <span class="mode-label">
-                <span class="mode-name">Line</span>
-                <span class="mode-desc">Per line</span>
-              </span>
+              <span class="mode-label"><span class="mode-name">Line</span></span>
             </label>
             <label class="mode-option">
               <input type="radio" name="typingMode" value="paragraph">
-              <span class="mode-label">
-                <span class="mode-name">Paragraph</span>
-                <span class="mode-desc">Per block</span>
-              </span>
+              <span class="mode-label"><span class="mode-name">Para</span></span>
             </label>
             <label class="mode-option">
               <input type="radio" name="typingMode" value="instant">
-              <span class="mode-label">
-                <span class="mode-name">Instant</span>
-                <span class="mode-desc">All at once</span>
-              </span>
+              <span class="mode-label"><span class="mode-name">Instant</span></span>
             </label>
           </div>
+
+          <div class="speed-config-drawer" id="typingFineTuneBody" style="display:none">
+            <div class="speed-config">
+              <div class="speed-row">
+                <div class="setting-info">
+                  <div class="setting-label">Speed (WPM)</div>
+                  <div class="setting-desc">60 human to 15000 max</div>
+                </div>
+                <div class="slider-container">
+                  <input type="range" id="typingSpeedSlider" min="10" max="15000" step="50" value="60" class="slider">
+                  <span class="slider-value" id="typingSpeedValue">60</span>
+                </div>
+              </div>
+              <div class="speed-row">
+                <div class="setting-info">
+                  <div class="setting-label">Min / Max Delay (ms)</div>
+                  <div class="setting-desc">Random pause range per key</div>
+                </div>
+                <div class="delay-pair-inputs">
+                  <input type="number" class="input input--sm" id="minDelay" value="30" min="0" max="2000" title="Min Delay (ms)">
+                  <span class="delay-pair-sep">–</span>
+                  <input type="number" class="input input--sm" id="maxDelay" value="120" min="0" max="5000" title="Max Delay (ms)">
+                </div>
+              </div>
+              <div class="speed-row">
+                <div class="setting-info">
+                  <div class="setting-label">Fixed Speed</div>
+                  <div class="setting-desc">Constant delay without rhythm variation</div>
+                </div>
+                <label class="toggle">
+                  <input type="checkbox" id="fixedSpeed">
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div class="speed-row">
+                <div class="setting-info">
+                  <div class="setting-label">Block Pause (ms)</div>
+                  <div class="setting-desc">Rest between lines or paragraphs</div>
+                </div>
+                <input type="number" class="input input--sm" id="pauseDuration" value="500" min="0" max="10000">
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="card">
+        <!-- 3. TARGET & START -->
+        <div class="card typing-compact-card">
           <div class="card-header">
-            <span>Speed Configuration</span>
-            <span class="badge">Fine Tune</span>
+            <span>Target Box</span>
+            <span class="typing-target-pill" id="confirmTarget">Auto-detect cursor</span>
           </div>
-          <div class="speed-config">
-            <div class="speed-row">
-              <div class="setting-info">
-                <div class="setting-label">Speed (WPM)</div>
-                <div class="setting-desc">60 human to 15000 max speed</div>
-              </div>
-              <div class="slider-container">
-                <input type="range" id="typingSpeedSlider" min="10" max="15000" step="50" value="60" class="slider">
-                <span class="slider-value" id="typingSpeedValue">60</span>
-              </div>
-            </div>
-            <div class="speed-row">
-              <div class="setting-info">
-                <div class="setting-label">Min Delay (ms)</div>
-                <div class="setting-desc">Minimum wait time between keystrokes</div>
-              </div>
-              <input type="number" class="input input--sm" id="minDelay" value="30" min="0" max="2000">
-            </div>
-            <div class="speed-row">
-              <div class="setting-info">
-                <div class="setting-label">Max Delay (ms)</div>
-                <div class="setting-desc">Maximum wait time (creates natural human rhythm)</div>
-              </div>
-              <input type="number" class="input input--sm" id="maxDelay" value="120" min="0" max="5000">
-            </div>
-            <div class="speed-row">
-              <div class="setting-info">
-                <div class="setting-label">Fixed Speed</div>
-                <div class="setting-desc">Type at a robotic constant speed without random variations</div>
-              </div>
-              <label class="toggle">
-                <input type="checkbox" id="fixedSpeed">
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="speed-row">
-              <div class="setting-info">
-                <div class="setting-label">Pause Duration (ms)</div>
-                <div class="setting-desc">Rest pause between code blocks or lines</div>
-              </div>
-              <input type="number" class="input input--sm" id="pauseDuration" value="500" min="0" max="10000">
-            </div>
+          <div class="target-actions-grid">
+            <button type="button" class="btn btn--secondary btn--sm" id="detectFieldsBtn">Detect Fields</button>
+            <button type="button" class="btn btn--secondary btn--sm" id="typingPickBoxBtn">Pick Box on Page</button>
           </div>
-        </div>
-
-        <div class="card">
-          <div class="card-header">Target Field</div>
-          <div class="target-section">
-            <button class="btn btn--secondary btn--full" id="detectFieldsBtn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          <div class="fields-list" id="fieldsList" style="display:none;margin-top:8px;"></div>
+          <div id="typingConfirmCard" style="margin-top:8px;">
+            <div class="typing-mini-summary" style="display:none">
+              <span id="confirmMode">Character</span>
+              <span id="confirmSpeed">60 WPM</span>
+              <span id="confirmChars">0</span>
+            </div>
+            <button class="btn btn--primary btn--full btn-typing-go" id="startTypingBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polygon points="5 3 19 12 5 21 5 3"/>
               </svg>
-              Detect Input Fields on Page
+              Start Auto-Typing
             </button>
-            <div class="fields-list" id="fieldsList">
-              <div class="empty-state">Click "Detect Input Fields" to find text inputs on the current page.</div>
-            </div>
           </div>
-        </div>
-
-        <div class="card" id="typingConfirmCard" style="display:none">
-          <div class="card-header">Ready to Type</div>
-          <div class="confirm-info">
-            <div class="info-row"><span class="info-label">Target:</span><span id="confirmTarget" class="info-value">&#8211;</span></div>
-            <div class="info-row"><span class="info-label">Mode:</span><span id="confirmMode" class="info-value">&#8211;</span></div>
-            <div class="info-row"><span class="info-label">Speed:</span><span id="confirmSpeed" class="info-value">&#8211;</span></div>
-            <div class="info-row"><span class="info-label">Characters:</span><span id="confirmChars" class="info-value">&#8211;</span></div>
-          </div>
-          <div class="warning-box">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-              <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            Text will be typed into the selected field. Do not use on CAPTCHA, authentication, or restricted systems.
-          </div>
-          <button class="btn btn--primary btn--full" id="startTypingBtn">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="5 3 19 12 5 21 5 3"/>
-            </svg>
-            Confirm &amp; Start Typing
-          </button>
         </div>
 
         <div class="card" id="typingProgressCard" style="display:none">
@@ -855,36 +825,15 @@
           <div class="typing-live-stats">
             <div class="live-stat"><span class="live-stat-value" id="liveCharsTyped">0</span><span class="live-stat-label">Chars</span></div>
             <div class="live-stat"><span class="live-stat-value" id="liveWordsTyped">0</span><span class="live-stat-label">Words</span></div>
-            <div class="live-stat"><span class="live-stat-value" id="liveSpeed">0</span><span class="live-stat-label">CPM</span></div>
+            <div class="live-stat"><span class="live-stat-value" id="liveSpeed">0</span><span class="live-stat-label">WPM</span></div>
             <div class="live-stat"><span class="live-stat-value" id="liveETA">&#8211;</span><span class="live-stat-label">ETA</span></div>
           </div>
           <div class="typing-status-badge" id="typingStatusBadge">Idle</div>
           <div class="typing-controls">
-            <button class="btn btn--secondary" id="pauseTypingBtn" disabled>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
-              </svg>
-              Pause
-            </button>
-            <button class="btn btn--secondary" id="resumeTypingBtn" disabled>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polygon points="5 3 19 12 5 21 5 3"/>
-              </svg>
-              Resume
-            </button>
-            <button class="btn btn--danger" id="stopTypingBtn" disabled>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-              </svg>
-              Stop
-            </button>
-            <button class="btn btn--secondary" id="restartTypingBtn" disabled>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="1 4 1 10 7 10"/>
-                <path d="M3.51 15a9 9 0 1 0 .49-3.26"/>
-              </svg>
-              Restart
-            </button>
+            <button class="btn btn--secondary btn--sm" id="pauseTypingBtn" disabled>Pause</button>
+            <button class="btn btn--secondary btn--sm" id="resumeTypingBtn" disabled>Resume</button>
+            <button class="btn btn--danger btn--sm" id="stopTypingBtn" disabled>Stop</button>
+            <button class="btn btn--secondary btn--sm" id="restartTypingBtn" disabled>Reset</button>
           </div>
         </div>
       </section>
@@ -894,7 +843,8 @@
         <div class="section-header">
           <h2>History</h2>
           <div class="header-actions">
-            <button class="btn btn--sm btn--secondary" id="exportHistoryBtn">Export All</button>
+            <button class="btn btn--sm btn--primary" id="exportHistoryPdfBtn">Export PDF</button>
+            <button class="btn btn--sm btn--secondary" id="exportHistoryBtn">JSON</button>
             <button class="btn btn--sm btn--danger" id="clearAllBtn">Clear All</button>
           </div>
         </div>
@@ -1065,7 +1015,8 @@
               <span class="storage-label" id="storageLabel">0 KB used</span>
             </div>
             <div class="btn-group">
-              <button class="btn btn--secondary" id="exportDataBtn">Export All Data</button>
+              <button class="btn btn--primary" id="exportPdfBtn">Export PDF</button>
+              <button class="btn btn--secondary" id="exportDataBtn">Export JSON</button>
               <button class="btn btn--secondary" id="importDataBtn">Import Data</button>
               <button class="btn btn--danger" id="clearAllDataBtn">Clear All Data</button>
             </div>
@@ -1129,6 +1080,7 @@
     <div class="toast" id="toast" style="display:none"></div>
   </div>
 
+  <script src="../shared/pdf-export.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

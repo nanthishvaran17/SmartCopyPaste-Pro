@@ -131,6 +131,21 @@ $('saveBtn').addEventListener('click', async () => {
   }
 });
 
+$('exportPdfBtn')?.addEventListener('click', async () => {
+  const res = await sendBG('exportData', { types: ['all'] });
+  if (res && res.success && window.SmartPastePDF) {
+    const pdfBytes = window.SmartPastePDF.generateReportPDF(res.data);
+    const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smartpaste-pro-report-${Date.now()}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showToast('PDF report exported with header & footer!', 'success');
+  }
+});
+
 $('exportBtn').addEventListener('click', async () => {
   const res = await sendBG('exportData', { types: ['all'] });
   if (res && res.success) {
