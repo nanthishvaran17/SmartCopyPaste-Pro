@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 184" width="900" height="184" role="img" aria-label="SmartCopyPaste Pro v2.0.0 Header">
+  <defs>
+    <linearGradient id="hdrBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060913" />
+      <stop offset="50%" stop-color="#0b1224" />
+      <stop offset="100%" stop-color="#091526" />
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="55%" stop-color="#93c5fd" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+    <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.35" />
+      <stop offset="50%" stop-color="#06b6d4" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.35" />
+    </linearGradient>
+    <linearGradient id="borderGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="50%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+
+  <!-- Base Rounded Card -->
+  <rect x="1.5" y="1.5" width="897" height="181" rx="16" fill="url(#hdrBg)" stroke="url(#borderGlow)" stroke-width="1.5" />
+
+  <!-- Subtle Grid Dots -->
+  <g fill="#334155" opacity="0.35">
+    <circle cx="40" cy="30" r="1.2" /><circle cx="80" cy="30" r="1.2" /><circle cx="120" cy="30" r="1.2" />
+    <circle cx="780" cy="30" r="1.2" /><circle cx="820" cy="30" r="1.2" /><circle cx="860" cy="30" r="1.2" />
+    <circle cx="40" cy="60" r="1.2" /><circle cx="860" cy="60" r="1.2" />
+  </g>
+
+  <!-- Ambient Bottom Wave -->
+  <path d="M 2 146 Q 225 118 450 144 T 898 136 L 898 168 Q 898 182 884 182 L 16 182 Q 2 182 2 168 Z" fill="url(#waveGrad)" opacity="0.45">
+    <animate attributeName="d"
+      values="M 2 146 Q 225 118 450 144 T 898 136 L 898 168 Q 898 182 884 182 L 16 182 Q 2 182 2 168 Z;
+              M 2 138 Q 225 158 450 134 T 898 148 L 898 168 Q 898 182 884 182 L 16 182 Q 2 182 2 168 Z;
+              M 2 146 Q 225 118 450 144 T 898 136 L 898 168 Q 898 182 884 182 L 16 182 Q 2 182 2 168 Z"
+      dur="7s" repeatCount="indefinite" />
+  </path>
+
+  <!-- Top Status Pill -->
+  <rect x="336" y="20" width="228" height="24" rx="12" fill="#0f172a" stroke="#1e3a8a" stroke-width="1" />
+  <circle cx="354" cy="32" r="4" fill="#10b981">
+    <animate attributeName="opacity" values="1;0.35;1" dur="1.8s" repeatCount="indefinite" />
+  </circle>
+  <text x="366" y="36" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="0.6">v2.0.0 · MANIFEST V3 · 16/16 TESTS</text>
+
+  <!-- Gradient Main Title -->
+  <text x="450" y="92" text-anchor="middle" fill="url(#titleGrad)" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.6">SmartCopyPaste Pro</text>
+
+  <!-- Subtitle & Live Command Strip -->
+  <text x="450" y="120" text-anchor="middle" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif" font-size="14.5" font-weight="500">
+    AI Coding &amp; Exam Copilot for Chrome  ·  Gemini 2.5 Solver  ·  Stealth HUD (Alt+S)  ·  15,000 WPM Typer
+  </text>
+
+  <!-- Bottom Typing Indicator Bar -->
+  <rect x="210" y="138" width="480" height="26" rx="7" fill="#080d1a" stroke="#1e293b" stroke-width="1" />
+  <text x="228" y="155" fill="#38bdf8" font-family="Consolas, monospace" font-size="11.5" font-weight="700">$</text>
+  <text x="242" y="155" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11.5">Alt+S  -&gt;  Grab LeetCode  -&gt;  Gemini 2.5 O(N)  -&gt;  Monaco Paste</text>
+  <rect x="664" y="145" width="7" height="13" rx="1.5" fill="#10b981">
+    <animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite" />
+  </rect>
+</svg>

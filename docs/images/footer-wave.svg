@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 92" width="900" height="92" role="img" aria-label="SmartCopyPaste Pro Footer">
+  <defs>
+    <linearGradient id="ftrBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#090d16" />
+      <stop offset="50%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#091526" />
+    </linearGradient>
+    <linearGradient id="ftrWave" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.3" />
+      <stop offset="50%" stop-color="#06b6d4" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.3" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="898" height="90" rx="12" fill="url(#ftrBg)" stroke="#1e293b" stroke-width="1.2" />
+  <path d="M 2 28 Q 225 6 450 28 T 898 22 L 898 14 Q 898 2 886 2 L 14 2 Q 2 2 2 14 Z" fill="url(#ftrWave)" opacity="0.45" />
+  <text x="450" y="50" text-anchor="middle" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">100% Local Privacy  ·  Zero Telemetry  ·  MIT License</text>
+  <text x="450" y="70" text-anchor="middle" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="11.5">Built by @nanthishvaran17  —  Star SmartCopyPaste-Pro on GitHub if it boosted your workflow</text>
+</svg>

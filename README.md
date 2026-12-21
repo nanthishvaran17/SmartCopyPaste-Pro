@@ -1,43 +1,40 @@
 <p align="center">
-  <img src="docs/images/hero-banner.jpg" alt="SmartPaste Pro v2.0.0" width="680" />
-</p>
-
-<h1 align="center">SmartCopyPaste Pro</h1>
-
-<p align="center">
-  <strong>AI Coding &amp; Exam Copilot for Chrome</strong><br />
-  <sub>Gemini 2.5 Precision Solver · In-Page Stealth HUD (<code>Alt+S</code>) · Anti-Staircase 15,000 WPM Typer · A4 PDF Reports</sub>
+  <img src="docs/images/hero-header.svg" alt="SmartCopyPaste Pro v2.0.0 — AI Coding & Exam Copilot" width="100%" />
 </p>
 
 <p align="center">
-  <a href="manifest.json"><img src="https://img.shields.io/badge/Version-2.0.0-2563eb?style=flat" alt="Version 2.0.0" /></a>
-  <a href="tests/test-suite.js"><img src="https://img.shields.io/badge/Tests-16%2F16_Passing-10b981?style=flat" alt="16/16 Tests Passing" /></a>
-  <a href="https://ai.google.dev/"><img src="https://img.shields.io/badge/AI-Gemini_2.5_Flash_%7C_Pro-0ea5e9?style=flat" alt="Gemini 2.5" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=flat" alt="MIT License" /></a>
-  <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><img src="https://img.shields.io/github/stars/nanthishvaran17/SmartCopyPaste-Pro?style=social" alt="GitHub Stars" /></a>
+  <a href="manifest.json"><img src="https://img.shields.io/badge/Version-2.0.0-2563eb?style=for-the-badge" alt="Version 2.0.0" /></a>
+  <a href="tests/test-suite.js"><img src="https://img.shields.io/badge/Tests-16%2F16_Passing-10b981?style=for-the-badge" alt="16/16 Tests Passing" /></a>
+  <a href="https://ai.google.dev/"><img src="https://img.shields.io/badge/AI-Gemini_2.5_Flash_%7C_Pro-0ea5e9?style=for-the-badge" alt="Gemini 2.5" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge" alt="MIT License" /></a>
+  <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><img src="https://img.shields.io/github/stars/nanthishvaran17/SmartCopyPaste-Pro?style=for-the-badge&color=f59e0b" alt="GitHub Stars" /></a>
 </p>
 
 <p align="center">
-  <a href="#pipeline">Pipeline</a> ·
-  <a href="#why-smartcopypaste-pro">Benchmarks</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#quick-start--shortcuts">Quick Start</a> ·
+  <a href="#live-pipeline">Pipeline</a> ·
+  <a href="#why-it-stands-out">Benchmarks</a> ·
+  <a href="#core-modules">Features</a> ·
+  <a href="#quick-start--controls">Quick Start</a> ·
   <a href="#ecosystem--verification">Desktop &amp; Tests</a>
 </p>
 
----
-
-## Pipeline
-
 <p align="center">
-  <img src="docs/images/pipeline-flow.svg" alt="Platform Grabber to Gemini 2.5 Verified Solve to Universal Auto-Typer" width="740" />
+  <img src="docs/images/hero-banner.jpg" alt="SmartPaste Pro Workspace Preview" width="640" />
 </p>
 
 ---
 
-## Why SmartCopyPaste Pro?
+## Live Pipeline
 
-Instead of emitting textbook boxed-collection solutions or cascading staircase brackets in Monaco, **SmartCopyPaste Pro** pairs tuned Gemini 2.5 verification reasoning with editor-aware DOM injection:
+<p align="center">
+  <img src="docs/images/pipeline-flow.svg" alt="3-Stage Workflow: Platform Grabber to Gemini 2.5 Verified Solve to Universal Auto-Typer" width="760" />
+</p>
+
+---
+
+## Why It Stands Out
+
+Instead of emitting textbook boxed-collection code or broken staircase brackets inside Monaco, **SmartCopyPaste Pro** pairs tuned Gemini 2.5 verification reasoning with editor-aware DOM injection:
 
 ```diff
 - HashMap<Character, Integer> map = new HashMap<>();   // 46 ms · Beats 73.31% · 47.33 MB
@@ -45,17 +42,17 @@ Instead of emitting textbook boxed-collection solutions or cascading staircase b
 ```
 
 > [!TIP]
-> **Anti-Staircase Guarantee:** When typing into Monaco, SmartCopyPaste Pro disables `autoIndent`, `autoClosingBrackets`, `autoClosingQuotes`, and `formatOnType` before typing starts and restores them automatically once finished.
+> **Anti-Staircase Guarantee:** Before typing into Monaco, SmartCopyPaste Pro disables `autoIndent`, `autoClosingBrackets`, `autoClosingQuotes`, and `formatOnType` — then cleanly restores them afterward.
 
 ---
 
-## Features
+## Core Modules
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <h3>Stealth HUD (<kbd>Alt</kbd>+<kbd>S</kbd>)</h3>
-      <p>Isolated Shadow DOM overlay with <strong>Exam Shield</strong> anti-blur protection, clean problem extraction on <strong>LeetCode</strong>, <strong>HackerRank</strong>, <strong>Codeforces</strong>, <strong>GFG</strong>, &amp; <strong>CodeChef</strong>, automatic toolbar language detection, and <strong>Camo</strong> mode.</p>
+      <p>Isolated Shadow DOM overlay with <strong>Exam Shield</strong> anti-blur protection, clean problem extraction on <strong>LeetCode</strong>, <strong>HackerRank</strong>, <strong>Codeforces</strong>, <strong>GFG</strong>, &amp; <strong>CodeChef</strong>, automatic IDE language detection, and <strong>Camo</strong> mode.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Gemini 2.5 Precision Engine</h3>
@@ -65,7 +62,7 @@ Instead of emitting textbook boxed-collection solutions or cascading staircase b
   <tr>
     <td width="50%" valign="top">
       <h3>Universal Auto-Typer (15k WPM)</h3>
-      <p>Native compatibility with <strong>Monaco</strong>, <strong>CodeMirror v5/v6</strong>, <strong>Ace</strong>, and standard inputs across <code>Char</code>, <code>Word</code>, <code>Line</code>, <code>Para</code>, and atomic <code>Instant</code> modes with human-like cadence or instant paste.</p>
+      <p>Works natively with <strong>Monaco</strong>, <strong>CodeMirror v5/v6</strong>, <strong>Ace</strong>, and standard inputs across <code>Char</code>, <code>Word</code>, <code>Line</code>, <code>Para</code>, and atomic <code>Instant</code> modes with human cadence or instant paste.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Studio UI &amp; A4 PDF Export</h3>
@@ -75,25 +72,25 @@ Instead of emitting textbook boxed-collection solutions or cascading staircase b
 </table>
 
 <p align="center">
-  <img src="docs/images/features-showcase.jpg" alt="Stealth HUD, Universal Auto-Typer, and A4 PDF Activity Report" width="680" />
+  <img src="docs/images/features-showcase.jpg" alt="Stealth HUD, Universal Auto-Typer, and A4 PDF Activity Report" width="640" />
 </p>
 
 ---
 
-## Quick Start &amp; Shortcuts
+## Quick Start &amp; Controls
 
 <table>
   <tr>
-    <td width="55%" valign="top">
+    <td width="56%" valign="top">
       <h4>Install Unpacked Extension</h4>
       <ol>
         <li>Clone: <code>git clone https://github.com/nanthishvaran17/SmartCopyPaste-Pro.git</code></li>
         <li>Open <code>chrome://extensions/</code> and enable <strong>Developer mode</strong>.</li>
         <li>Click <strong>Load unpacked</strong> and select <code>SmartCopyPaste-Pro</code>.</li>
-        <li>Pin <strong>SmartPaste Pro</strong>, add your <strong>Gemini API key</strong> in Settings, and click <strong>Test Key</strong>.</li>
+        <li>Pin <strong>SmartPaste Pro</strong>, paste your <strong>Gemini API key</strong> in Settings, and click <strong>Test Key</strong>.</li>
       </ol>
     </td>
-    <td width="45%" valign="top">
+    <td width="44%" valign="top">
       <h4>Stealth &amp; Editor Controls</h4>
       <table>
         <tr><td><kbd>Alt</kbd> + <kbd>S</kbd></td><td>Toggle Stealth HUD</td></tr>
@@ -115,7 +112,7 @@ Instead of emitting textbook boxed-collection solutions or cascading staircase b
 <br />
 
 - **Windows Desktop:** Launch [`SmartPastePro.exe`](SmartPastePro.exe) or [`Install-SmartPastePro.bat`](Install-SmartPastePro.bat) for native OS typing in VS Code, IntelliJ, and desktop apps.
-- **Android APK & PWA:** Install [`SmartPastePro.apk`](SmartPastePro.apk), run `mobile/` as a PWA, or load [`SmartPastePro-Extension.zip`](SmartPastePro-Extension.zip) in Kiwi Browser.
+- **Android APK & PWA:** Install [`SmartPastePro.apk`](SmartPastePro.apk), run `mobile/` as a PWA, or load [`SmartPastePro-Extension.zip`](SmartPastePro-Extension.zip) inside Kiwi Browser.
 - **Automated Verification (`16 / 16` passing):**
   ```bash
   node tests/test-suite.js
@@ -124,8 +121,10 @@ Instead of emitting textbook boxed-collection solutions or cascading staircase b
 
 </details>
 
----
+<br />
 
 <p align="center">
-  <strong>100% Local Privacy</strong> (<code>chrome.storage.local</code> · Zero Telemetry) · <a href="LICENSE"><strong>MIT License</strong></a> · <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><strong>Star on GitHub</strong></a>
+  <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers">
+    <img src="docs/images/footer-wave.svg" alt="100% Local Privacy · MIT License · Star SmartCopyPaste-Pro on GitHub" width="100%" />
+  </a>
 </p>
