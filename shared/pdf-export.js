@@ -9,7 +9,7 @@
 
   const PAGE_W = 595.28; // A4 width in pt
   const PAGE_H = 841.89; // A4 height in pt
-  const BORDER_M = 20;   // Outer page frame margin
+  const BORDER_M = 18;   // Outer page frame margin
   const MARGIN_L = 38;
   const MARGIN_R = 38;
   const CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R; // 519.28 pt
@@ -437,11 +437,47 @@
       const header = [];
       const footer = [];
 
-      // Outer A4 Page Border Frame (clean crisp margin frame on every page)
-      drawRect(header, BORDER_M, BORDER_M, PAGE_W - BORDER_M * 2, PAGE_H - BORDER_M * 2, null, [203, 213, 225], 0.9);
-      drawRect(header, BORDER_M + 3, BORDER_M + 3, PAGE_W - (BORDER_M + 3) * 2, PAGE_H - (BORDER_M + 3) * 2, null, [226, 232, 240], 0.45);
+      // Outer A4 Black Design Border Frame (classic double-rule + bold geometric corner brackets)
+      const bx = BORDER_M;
+      const by = BORDER_M;
+      const bw = PAGE_W - BORDER_M * 2;
+      const bh = PAGE_H - BORDER_M * 2;
+      const black = [15, 15, 18];
+      const charcoal = [55, 65, 81];
 
-      // Header band (y = 766..806, cleanly inset 16pt below top page border)
+      // Crisp double black frame
+      drawRect(header, bx, by, bw, bh, null, black, 1.45);
+      drawRect(header, bx + 4, by + 4, bw - 8, bh - 8, null, charcoal, 0.55);
+
+      // Decorative bold black corner L-brackets & corner square accents on all 4 corners
+      const arm = 18;
+      const sq = 4.5;
+      const x1 = bx;
+      const x2 = bx + bw;
+      const y1 = by;
+      const y2 = by + bh;
+
+      // Top-Left corner
+      drawLine(header, x1 - 1, y2 + 1, x1 + arm, y2 + 1, black, 2.4);
+      drawLine(header, x1 - 1, y2 + 1, x1 - 1, y2 - arm, black, 2.4);
+      drawRect(header, x1 + 2.5, y2 - 2.5 - sq, sq, sq, black);
+
+      // Top-Right corner
+      drawLine(header, x2 + 1, y2 + 1, x2 - arm, y2 + 1, black, 2.4);
+      drawLine(header, x2 + 1, y2 + 1, x2 + 1, y2 - arm, black, 2.4);
+      drawRect(header, x2 - 2.5 - sq, y2 - 2.5 - sq, sq, sq, black);
+
+      // Bottom-Left corner
+      drawLine(header, x1 - 1, y1 - 1, x1 + arm, y1 - 1, black, 2.4);
+      drawLine(header, x1 - 1, y1 - 1, x1 - 1, y1 + arm, black, 2.4);
+      drawRect(header, x1 + 2.5, y1 + 2.5, sq, sq, black);
+
+      // Bottom-Right corner
+      drawLine(header, x2 + 1, y1 - 1, x2 - arm, y1 - 1, black, 2.4);
+      drawLine(header, x2 + 1, y1 - 1, x2 + 1, y1 + arm, black, 2.4);
+      drawRect(header, x2 - 2.5 - sq, y1 + 2.5, sq, sq, black);
+
+      // Header band (y = 766..806, cleanly inset inside top border)
       drawRect(header, MARGIN_L, 766, CONTENT_W, 40, [15, 23, 42], [15, 23, 42], 0.75);
       drawRect(header, MARGIN_L, 766, 4.5, 40, [37, 99, 235], null);
       drawText(header, 'F2', 12, MARGIN_L + 15, 789, 'SmartPaste Pro', [255, 255, 255]);
@@ -450,14 +486,14 @@
       const rightHeader = `v${version}  |  Exported ${exportedAt}`;
       const rhWidth = approxTextWidth(rightHeader, 8.5, false);
       drawText(header, 'F1', 8.5, PAGE_W - MARGIN_R - 14 - rhWidth, 783, rightHeader, [203, 213, 225]);
-      drawLine(header, MARGIN_L, 756, PAGE_W - MARGIN_R, 756, [203, 213, 225], 0.85);
+      drawLine(header, MARGIN_L, 756, PAGE_W - MARGIN_R, 756, [148, 163, 184], 0.9);
 
       // Footer bar (y = 30..48, cleanly above bottom page border)
-      drawLine(footer, MARGIN_L, 48, PAGE_W - MARGIN_R, 48, [203, 213, 225], 0.8);
-      drawText(footer, 'F1', 8.2, MARGIN_L, 33, `SmartPaste Pro v${version}  |  100% Local Privacy Report`, [100, 116, 139]);
+      drawLine(footer, MARGIN_L, 48, PAGE_W - MARGIN_R, 48, [148, 163, 184], 0.85);
+      drawText(footer, 'F1', 8.2, MARGIN_L, 33, `SmartPaste Pro v${version}  |  100% Local Privacy Report`, [71, 85, 105]);
       const pageLabel = `Page ${pageNum} of ${totalPages}`;
       const plWidth = approxTextWidth(pageLabel, 8.5, false);
-      drawText(footer, 'F2', 8.5, PAGE_W - MARGIN_R - plWidth, 33, pageLabel, [30, 41, 59]);
+      drawText(footer, 'F2', 8.5, PAGE_W - MARGIN_R - plWidth, 33, pageLabel, [15, 23, 42]);
 
       return [...header, ...bodyCmds, ...footer].join('\n');
     });
