@@ -437,45 +437,12 @@
       const header = [];
       const footer = [];
 
-      // Outer A4 Black Design Border Frame (classic double-rule + bold geometric corner brackets)
+      // Single-layer crisp black A4 page border
       const bx = BORDER_M;
       const by = BORDER_M;
       const bw = PAGE_W - BORDER_M * 2;
       const bh = PAGE_H - BORDER_M * 2;
-      const black = [15, 15, 18];
-      const charcoal = [55, 65, 81];
-
-      // Crisp double black frame
-      drawRect(header, bx, by, bw, bh, null, black, 1.45);
-      drawRect(header, bx + 4, by + 4, bw - 8, bh - 8, null, charcoal, 0.55);
-
-      // Decorative bold black corner L-brackets & corner square accents on all 4 corners
-      const arm = 18;
-      const sq = 4.5;
-      const x1 = bx;
-      const x2 = bx + bw;
-      const y1 = by;
-      const y2 = by + bh;
-
-      // Top-Left corner
-      drawLine(header, x1 - 1, y2 + 1, x1 + arm, y2 + 1, black, 2.4);
-      drawLine(header, x1 - 1, y2 + 1, x1 - 1, y2 - arm, black, 2.4);
-      drawRect(header, x1 + 2.5, y2 - 2.5 - sq, sq, sq, black);
-
-      // Top-Right corner
-      drawLine(header, x2 + 1, y2 + 1, x2 - arm, y2 + 1, black, 2.4);
-      drawLine(header, x2 + 1, y2 + 1, x2 + 1, y2 - arm, black, 2.4);
-      drawRect(header, x2 - 2.5 - sq, y2 - 2.5 - sq, sq, sq, black);
-
-      // Bottom-Left corner
-      drawLine(header, x1 - 1, y1 - 1, x1 + arm, y1 - 1, black, 2.4);
-      drawLine(header, x1 - 1, y1 - 1, x1 - 1, y1 + arm, black, 2.4);
-      drawRect(header, x1 + 2.5, y1 + 2.5, sq, sq, black);
-
-      // Bottom-Right corner
-      drawLine(header, x2 + 1, y1 - 1, x2 - arm, y1 - 1, black, 2.4);
-      drawLine(header, x2 + 1, y1 - 1, x2 + 1, y1 + arm, black, 2.4);
-      drawRect(header, x2 - 2.5 - sq, y1 + 2.5, sq, sq, black);
+      drawRect(header, bx, by, bw, bh, null, [0, 0, 0], 1.25);
 
       // Header band (y = 766..806, cleanly inset inside top border)
       drawRect(header, MARGIN_L, 766, CONTENT_W, 40, [15, 23, 42], [15, 23, 42], 0.75);
