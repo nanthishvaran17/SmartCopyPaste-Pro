@@ -28,6 +28,12 @@
           </svg>
           <span>Gemini AI</span>
         </button>
+        <button class="theme-toggle" id="headerSizeBtn" title="Toggle Popup Size (Studio 600px / Wide 740px)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+            <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+          </svg>
+        </button>
         <button class="theme-toggle" id="headerGuideBtn" title="Feature Guide &amp; What's New">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"/>
@@ -892,6 +898,17 @@
             <select class="select-input" id="settingTheme">
               <option value="dark">Dark</option>
               <option value="light">Light</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-label">Popup Size</div>
+              <div class="setting-desc">Adjust extension window width and height</div>
+            </div>
+            <select class="select-input" id="settingPopupSize">
+              <option value="standard">Studio (600 x 598)</option>
+              <option value="wide">Wide (740 x 598)</option>
+              <option value="compact">Compact (480 x 590)</option>
             </select>
           </div>
         </div>

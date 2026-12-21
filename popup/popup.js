@@ -240,18 +240,50 @@ function showEditClipDialog(item) {
 // ─── Theme Management ─────────────────────────────────────────────────────────
 let themeToggledByUser = false;
 
+function applyPopupSize(size) {
+  const valid = ['compact', 'standard', 'wide'].includes(size) ? size : 'standard';
+  if (valid === 'standard') {
+    document.documentElement.removeAttribute('data-size');
+  } else {
+    document.documentElement.setAttribute('data-size', valid);
+  }
+  localStorage.setItem('spp-popup-size', valid);
+  const sel = $('settingPopupSize');
+  if (sel && sel.value !== valid) sel.value = valid;
+  const sizeBtn = $('headerSizeBtn');
+  if (sizeBtn) {
+    sizeBtn.title = valid === 'wide' ? 'Switch to Studio Size (600px)' : 'Switch to Wide Size (740px)';
+    sizeBtn.classList.toggle('active', valid === 'wide');
+  }
+}
+
 function initTheme() {
   const saved = localStorage.getItem('spp-theme') || 'dark';
   applyTheme(saved);
+  const savedSize = localStorage.getItem('spp-popup-size') || 'standard';
+  applyPopupSize(savedSize);
 
   // Sync with extension storage settings only if user hasn't toggled manually during startup
   sendBG('getSettings').then((res) => {
-    if (themeToggledByUser) return;
-    const storedTheme = res?.settings?.theme;
-    if (storedTheme && storedTheme !== document.documentElement.getAttribute('data-theme')) {
-      applyTheme(storedTheme);
+    if (!themeToggledByUser) {
+      const storedTheme = res?.settings?.theme;
+      if (storedTheme && storedTheme !== document.documentElement.getAttribute('data-theme')) {
+        applyTheme(storedTheme);
+      }
+    }
+    const storedSize = res?.settings?.popupSize;
+    if (storedSize && storedSize !== (localStorage.getItem('spp-popup-size') || 'standard')) {
+      applyPopupSize(storedSize);
     }
   }).catch(() => {});
+
+  $('headerSizeBtn')?.addEventListener('click', () => {
+    const cur = localStorage.getItem('spp-popup-size') || 'standard';
+    const next = cur === 'wide' ? 'standard' : 'wide';
+    applyPopupSize(next);
+    sendBG('saveSettings', { settings: { popupSize: next } }).catch(() => {});
+    showToast(next === 'wide' ? 'Wide Mode (740 x 598)' : 'Studio Mode (600 x 598)', 'info', 1400);
+  });
 
   const themeToggle = $('themeToggle');
   if (themeToggle) {
@@ -3112,6 +3144,8 @@ async function loadSettings() {
       const s = res.settings;
       const activeTheme = document.documentElement.getAttribute('data-theme') || s.theme || 'dark';
       if ($('settingTheme')) $('settingTheme').value = activeTheme;
+      const activeSize = localStorage.getItem('spp-popup-size') || s.popupSize || 'standard';
+      if ($('settingPopupSize')) $('settingPopupSize').value = activeSize;
       if ($('settingMaxItems')) $('settingMaxItems').value = s.maxClipboardItems || 200;
       if ($('settingAutoDetect')) $('settingAutoDetect').checked = s.autoDetectQuestions !== false;
       if ($('settingTypingSpeed')) $('settingTypingSpeed').value = s.typingSpeed || 60;
@@ -3149,9 +3183,16 @@ function initSettings() {
   };
 
   $('settingTheme')?.addEventListener('change', (e) => {
+    themeToggledByUser = true;
     const next = e.target.value === 'light' ? 'light' : 'dark';
     applyTheme(next);
     autoSaveField({ theme: next }, `Theme: ${next}`);
+  });
+
+  $('settingPopupSize')?.addEventListener('change', (e) => {
+    const next = e.target.value || 'standard';
+    applyPopupSize(next);
+    autoSaveField({ popupSize: next }, `Popup size: ${next}`);
   });
 
   $('settingGeminiModel')?.addEventListener('change', (e) => {
@@ -3253,6 +3294,7 @@ function initSettings() {
 
     const newSettings = {
       theme: $('settingTheme')?.value || 'dark',
+      popupSize: $('settingPopupSize')?.value || 'standard',
       maxClipboardItems: maxItems,
       autoDetectQuestions: $('settingAutoDetect')?.checked === true,
       typingSpeed,
