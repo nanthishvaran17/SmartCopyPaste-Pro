@@ -9,11 +9,12 @@
 
   const PAGE_W = 595.28; // A4 width in pt
   const PAGE_H = 841.89; // A4 height in pt
-  const MARGIN_L = 44;
-  const MARGIN_R = 44;
-  const CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R; // 507.28 pt
-  const BODY_TOP = 742;
-  const BODY_BOTTOM = 64;
+  const BORDER_M = 20;   // Outer page frame margin
+  const MARGIN_L = 38;
+  const MARGIN_R = 38;
+  const CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R; // 519.28 pt
+  const BODY_TOP = 736;
+  const BODY_BOTTOM = 60;
 
   function toPdfSafe(str) {
     if (str === null || str === undefined) return '';
@@ -162,8 +163,8 @@
     // ─── Executive Summary KPI Cards (4 Equal Framed Cards) ──────────────────
     const cardGap = 10;
     const cardW = (CONTENT_W - cardGap * 3) / 4;
-    const cardH = 58;
-    const cardBottom = y - cardH + 12;
+    const cardH = 56;
+    const cardBottom = y - cardH + 10;
     const kpis = [
       { label: 'CLIPBOARD CLIPS', value: String(clipboard.length), accent: [37, 99, 235] },
       { label: 'SCANNED PAGES', value: String(pagesData.length), accent: [5, 150, 105] },
@@ -220,10 +221,12 @@
         const metaLeft = `#${idx + 1}  [${cat}]${item.label ? '  ' + toPdfSafe(item.label) : ''}`;
         const metaRight = `${item.wordCount || 0} words  |  ${(item.charCount || rawText.length).toLocaleString()} chars  |  ${formatDisplayDate(item.timestamp)}`;
 
-        // Item Header Bar
+        // Item Header Bar (continuous 3pt left accent bar matching body box)
         const hdrH = 22;
+        const accentColor = isCode ? [37, 99, 235] : [148, 163, 184];
         drawRect(cmds, MARGIN_L, y - 6, CONTENT_W, hdrH, [241, 245, 249], [203, 213, 225], 0.75);
-        drawText(cmds, 'F2', 8.5, MARGIN_L + 10, y + 1, metaLeft.slice(0, 48), [30, 64, 175]);
+        drawRect(cmds, MARGIN_L, y - 6, 3, hdrH, accentColor);
+        drawText(cmds, 'F2', 8.5, MARGIN_L + 11, y + 1, metaLeft.slice(0, 48), [30, 64, 175]);
         const mrWidth = approxTextWidth(metaRight, 8, false);
         drawText(cmds, 'F1', 8, PAGE_W - MARGIN_R - 10 - mrWidth, y + 1, metaRight, [100, 116, 139]);
         y -= 10;
@@ -434,23 +437,27 @@
       const header = [];
       const footer = [];
 
-      // Header band (y = 778..816)
-      drawRect(header, MARGIN_L, 778, CONTENT_W, 38, [15, 23, 42], null);
-      drawRect(header, MARGIN_L, 778, 5, 38, [37, 99, 235], null);
-      drawText(header, 'F2', 12, MARGIN_L + 15, 799, 'SmartPaste Pro', [255, 255, 255]);
-      drawText(header, 'F1', 8.5, MARGIN_L + 15, 786, 'Activity, Clipboard & Typing Report', [147, 197, 253]);
+      // Outer A4 Page Border Frame (clean crisp margin frame on every page)
+      drawRect(header, BORDER_M, BORDER_M, PAGE_W - BORDER_M * 2, PAGE_H - BORDER_M * 2, null, [203, 213, 225], 0.9);
+      drawRect(header, BORDER_M + 3, BORDER_M + 3, PAGE_W - (BORDER_M + 3) * 2, PAGE_H - (BORDER_M + 3) * 2, null, [226, 232, 240], 0.45);
+
+      // Header band (y = 766..806, cleanly inset 16pt below top page border)
+      drawRect(header, MARGIN_L, 766, CONTENT_W, 40, [15, 23, 42], [15, 23, 42], 0.75);
+      drawRect(header, MARGIN_L, 766, 4.5, 40, [37, 99, 235], null);
+      drawText(header, 'F2', 12, MARGIN_L + 15, 789, 'SmartPaste Pro', [255, 255, 255]);
+      drawText(header, 'F1', 8.5, MARGIN_L + 15, 775, 'Activity, Clipboard & Typing Report', [147, 197, 253]);
 
       const rightHeader = `v${version}  |  Exported ${exportedAt}`;
       const rhWidth = approxTextWidth(rightHeader, 8.5, false);
-      drawText(header, 'F1', 8.5, PAGE_W - MARGIN_R - 14 - rhWidth, 793, rightHeader, [203, 213, 225]);
-      drawLine(header, MARGIN_L, 769, PAGE_W - MARGIN_R, 769, [203, 213, 225], 0.85);
+      drawText(header, 'F1', 8.5, PAGE_W - MARGIN_R - 14 - rhWidth, 783, rightHeader, [203, 213, 225]);
+      drawLine(header, MARGIN_L, 756, PAGE_W - MARGIN_R, 756, [203, 213, 225], 0.85);
 
-      // Footer bar (y = 26..48)
+      // Footer bar (y = 30..48, cleanly above bottom page border)
       drawLine(footer, MARGIN_L, 48, PAGE_W - MARGIN_R, 48, [203, 213, 225], 0.8);
-      drawText(footer, 'F1', 8.2, MARGIN_L, 32, `SmartPaste Pro v${version}  |  100% Local Privacy Report`, [100, 116, 139]);
+      drawText(footer, 'F1', 8.2, MARGIN_L, 33, `SmartPaste Pro v${version}  |  100% Local Privacy Report`, [100, 116, 139]);
       const pageLabel = `Page ${pageNum} of ${totalPages}`;
       const plWidth = approxTextWidth(pageLabel, 8.5, false);
-      drawText(footer, 'F2', 8.5, PAGE_W - MARGIN_R - plWidth, 32, pageLabel, [30, 41, 59]);
+      drawText(footer, 'F2', 8.5, PAGE_W - MARGIN_R - plWidth, 33, pageLabel, [30, 41, 59]);
 
       return [...header, ...bodyCmds, ...footer].join('\n');
     });

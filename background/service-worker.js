@@ -180,7 +180,8 @@ if (chrome.runtime.onConnect) {
             model: msg.model,
             language: msg.language,
             style: msg.style,
-            task: msg.task
+            task: msg.task,
+            skipCache: !!msg.skipCache
           },
           (partialText, model) => {
             safePost({ type: 'chunk', text: partialText, model });
@@ -255,7 +256,8 @@ async function handleMessage(message, sender) {
           model: message.model,
           language: message.language,
           style: message.style,
-          task: message.task
+          task: message.task,
+          skipCache: !!message.skipCache
         }
       );
       if (res && res.reply && !res.text) res.text = res.reply;
@@ -372,6 +374,14 @@ async function handleMainWorldAction(message, sender) {
         // 3. Monaco Editor
         try {
           if (window.monaco && window.monaco.editor) {
+            if (typeof window.monaco.editor.getEditors === 'function') {
+              const editors = window.monaco.editor.getEditors();
+              const activeEd = editors.find(ed => ed.hasTextFocus && ed.hasTextFocus()) || editors[0];
+              if (activeEd && typeof activeEd.getModel === 'function' && activeEd.getModel()) {
+                activeEd.getModel().setValue(cleanCode);
+                return true;
+              }
+            }
             const models = window.monaco.editor.getModels();
             if (models && models.length > 0) {
               models[0].setValue(cleanCode);
@@ -467,6 +477,24 @@ async function handleMainWorldAction(message, sender) {
             });
           }
         } catch(e) {}
+        try {
+          if (window.monaco && window.monaco.editor) {
+            if (typeof window.monaco.editor.getEditors === 'function') {
+              window.monaco.editor.getEditors().forEach(ed => {
+                try {
+                  if (ed.getModel && ed.getModel()) ed.getModel().setValue('');
+                  ed.updateOptions({
+                    autoIndent: 'none',
+                    autoClosingBrackets: 'never',
+                    autoClosingQuotes: 'never',
+                    autoSurround: 'never',
+                    formatOnType: false
+                  });
+                } catch(e) {}
+              });
+            }
+          }
+        } catch(e) {}
         return true;
       });
       return { success: true, results };
@@ -504,6 +532,30 @@ async function handleMainWorldAction(message, sender) {
             });
           }
         } catch(e) {}
+        try {
+          if (window.monaco && window.monaco.editor && typeof window.monaco.editor.getEditors === 'function') {
+            window.__sppPrevMonacoOpts = [];
+            window.monaco.editor.getEditors().forEach((ed, idx) => {
+              try {
+                const raw = ed.getRawOptions ? ed.getRawOptions() : {};
+                window.__sppPrevMonacoOpts[idx] = {
+                  autoIndent: raw.autoIndent !== undefined ? raw.autoIndent : 'full',
+                  autoClosingBrackets: raw.autoClosingBrackets !== undefined ? raw.autoClosingBrackets : 'languageDefined',
+                  autoClosingQuotes: raw.autoClosingQuotes !== undefined ? raw.autoClosingQuotes : 'languageDefined',
+                  autoSurround: raw.autoSurround !== undefined ? raw.autoSurround : 'languageDefined',
+                  formatOnType: raw.formatOnType !== undefined ? raw.formatOnType : false
+                };
+                ed.updateOptions({
+                  autoIndent: 'none',
+                  autoClosingBrackets: 'never',
+                  autoClosingQuotes: 'never',
+                  autoSurround: 'never',
+                  formatOnType: false
+                });
+              } catch(e) {}
+            });
+          }
+        } catch(e) {}
         return true;
       });
       return { success: true, results };
@@ -521,6 +573,21 @@ async function handleMainWorldAction(message, sender) {
                   ed.setOption('behavioursEnabled', true);
                   ed.setOption('enableAutoIndent', true);
                 }
+              } catch(e) {}
+            });
+          }
+        } catch(e) {}
+        try {
+          if (window.monaco && window.monaco.editor && typeof window.monaco.editor.getEditors === 'function') {
+            const prevList = window.__sppPrevMonacoOpts || [];
+            window.monaco.editor.getEditors().forEach((ed, idx) => {
+              try {
+                ed.updateOptions(prevList[idx] || {
+                  autoIndent: 'full',
+                  autoClosingBrackets: 'languageDefined',
+                  autoClosingQuotes: 'languageDefined',
+                  autoSurround: 'languageDefined'
+                });
               } catch(e) {}
             });
           }
@@ -937,21 +1004,37 @@ function showNotification(message) {
 }
 
 // ─── AI Integration: Google Gemini Studio Engine ──────────────────────────────
-function formatProfessionalOutput(text) {
+function formatProfessionalOutput(text, style = '') {
   if (!text) return '';
   let cleaned = text.trim();
 
-  // Strip opening/closing markdown code fences cleanly (works both mid-stream and complete)
-  if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```[a-zA-Z0-9_#+-]*[ \t]*\r?\n?/, '').replace(/\r?\n?```\s*$/, '');
+  // Extract fenced code block cleanly (even if preceded by brief prose or still mid-stream)
+  const completeFenceRe = /```[a-zA-Z0-9_#+-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```/g;
+  const fenceMatches = [...cleaned.matchAll(completeFenceRe)];
+  if (fenceMatches.length > 0 && (style === 'code-only' || style === 'stealth' || cleaned.startsWith('```'))) {
+    cleaned = fenceMatches.map((m) => m[1].trim()).join('\n\n');
+  } else if (/```[a-zA-Z0-9_#+-]*[ \t]*(?:\r?\n|$)/.test(cleaned)) {
+    const openIdx = cleaned.search(/```[a-zA-Z0-9_#+-]*[ \t]*(?:\r?\n|$)/);
+    if (openIdx === 0 || style === 'code-only' || style === 'stealth') {
+      cleaned = cleaned
+        .slice(openIdx)
+        .replace(/^```[a-zA-Z0-9_#+-]*[ \t]*\r?\n?/, '')
+        .replace(/\r?\n?```\s*$/, '');
+    }
   }
 
-  // Remove markdown bold and italic formatting asterisks: **text** -> text, *text* -> text
-  cleaned = cleaned.replace(/\*\*([^*]+)\*\*/g, '$1');
-  cleaned = cleaned.replace(/\*([^*\n]+)\*/g, '$1');
+  // Never strip '*' or '#' inside code answers (breaks multiplication, pointers, #include, # comments)
+  const looksLikeCode =
+    style === 'code-only' ||
+    style === 'stealth' ||
+    /^(import\s|package\s|#include|using\s+namespace|public\s+class|class\s+\w+|def\s+\w+|function\s+\w+|const\s+\w+|let\s+\w+|var\s+\w+)/m.test(cleaned) ||
+    /[;{}]\s*$/m.test(cleaned);
 
-  // Remove markdown header hashes: ### Heading -> Heading
-  cleaned = cleaned.replace(/^#{1,6}\s+/gm, '');
+  if (!looksLikeCode) {
+    cleaned = cleaned.replace(/\*\*([^*\n]+)\*\*/g, '$1');
+    cleaned = cleaned.replace(/\*([^*\n]+)\*/g, '$1');
+    cleaned = cleaned.replace(/^#{1,6}\s+/gm, '');
+  }
 
   return cleaned.trim();
 }
@@ -1086,9 +1169,10 @@ async function warmupAI() {
 
 function isComplexCodingPrompt(prompt) {
   const p = String(prompt || '');
-  if (p.length >= 220) return true;
-  return /\b(constraints|input format|output format|sample input|time complexity|space complexity|dynamic programming|binary tree|linked list|graph|dijkstra|bfs|dfs|recursion|sql|join|exception|stacktrace|traceback)\b/i.test(p) ||
-    /^[A-D][\.\)]\s/m.test(p);
+  if (p.length >= 80) return true;
+  return /\b(leetcode|hackerrank|codeforces|codechef|gfg|geeksforgeeks|substring|subarray|palindrome|sliding window|two sum|binary search|two pointers|constraints|input format|output format|sample input|time complexity|space complexity|dynamic programming|binary tree|linked list|graph|dijkstra|bfs|dfs|recursion|backtracking|trie|heap|segment tree|sql|select|join|group by|exception|stacktrace|traceback|class solution|output of|what is the|what will|which of the following|find the|calculate|evaluate|probability|permutation|combination|complexity|true or false)\b/i.test(p) ||
+    /(^|\n|\s)([A-D]|\([A-D]\))[\.\)]\s/m.test(p) ||
+    /[;{}]|\b(def |int |public |SELECT |FROM )\b/.test(p);
 }
 
 function buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThinkingConfig = true) {
@@ -1096,18 +1180,18 @@ function buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThink
   const isLite = /lite/i.test(model);
   const isPro = /pro/i.test(model);
   const generationConfig = {
-    temperature: 0.05,
-    topP: 0.85,
-    maxOutputTokens: 4096
+    temperature: 0.0,
+    topP: 0.8,
+    maxOutputTokens: 8192
   };
   if (allowThinkingConfig && is25) {
     if (isPro) {
-      generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+      generationConfig.thinkingConfig = { thinkingBudget: 2048 };
     } else if (isLite) {
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
     } else {
-      // 2.5 Flash: 0 thinking on quick questions for sub-second speed; 256 micro-reasoning on hard coding/MCQ tasks
-      generationConfig.thinkingConfig = { thinkingBudget: isComplexCodingPrompt(prompt) ? 256 : 0 };
+      // 2.5 Flash: always allocate verification reasoning (512 on coding/MCQ/aptitude, 256 on short prompts) for 100% accuracy
+      generationConfig.thinkingConfig = { thinkingBudget: isComplexCodingPrompt(prompt) ? 512 : 256 };
     }
   }
   return {
@@ -1123,7 +1207,7 @@ function isThinkingConfigError(status, message = '') {
   return lower.includes('thinking') || lower.includes('budget') || lower.includes('systeminstruction');
 }
 
-async function fetchWithTimeout(url, options, timeoutMs = 8500, externalControllers = null) {
+async function fetchWithTimeout(url, options, timeoutMs = 12000, externalControllers = null) {
   const controller = new AbortController();
   if (externalControllers) externalControllers.add(controller);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -1150,7 +1234,7 @@ async function callGeminiModel(model, apiKey, effectiveSystemPrompt, prompt, all
       body: JSON.stringify(body),
       signal
     },
-    8500,
+    12000,
     externalControllers
   );
   const data = await safeParseJson(response);
@@ -1180,7 +1264,7 @@ async function callGeminiStreamModel(model, apiKey, effectiveSystemPrompt, promp
     if (signal.aborted) controller.abort();
     else signal.addEventListener('abort', () => controller.abort(), { once: true });
   }
-  const timer = setTimeout(() => controller.abort(), 14000);
+  const timer = setTimeout(() => controller.abort(), 20000);
 
   try {
     const response = await fetch(url, {
@@ -1210,7 +1294,31 @@ async function callGeminiStreamModel(model, apiKey, effectiveSystemPrompt, promp
     const decoder = new TextDecoder();
     let buffer = '';
     let fullText = '';
+    let finishReason = '';
     let notifiedFirst = false;
+
+    const consumeSseLines = (lines) => {
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr || jsonStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const candidate = parsed?.candidates?.[0];
+          if (candidate?.finishReason) finishReason = candidate.finishReason;
+          const delta = candidate?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('') || '';
+          if (delta) {
+            fullText += delta;
+            if (onChunk) {
+              notifiedFirst = true;
+              onChunk(formatProfessionalOutput(fullText, 'stealth'), model);
+            }
+          }
+        } catch {}
+      }
+    };
 
     while (true) {
       const { value, done } = await reader.read();
@@ -1218,29 +1326,25 @@ async function callGeminiStreamModel(model, apiKey, effectiveSystemPrompt, promp
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (!line.startsWith('data:')) continue;
-        const jsonStr = line.slice(5).trim();
-        if (!jsonStr || jsonStr === '[DONE]') continue;
-        try {
-          const parsed = JSON.parse(jsonStr);
-          const delta = parsed?.candidates?.[0]?.content?.parts
-            ?.map((p) => p.text || '')
-            .join('') || '';
-          if (delta) {
-            fullText += delta;
-            if (onChunk) {
-              notifiedFirst = true;
-              onChunk(formatProfessionalOutput(fullText), model);
-            }
-          }
-        } catch {}
-      }
+      consumeSseLines(lines);
     }
 
-    if (fullText.trim()) {
-      return { ok: true, text: fullText.trim(), streamed: notifiedFirst };
+    // Flush any remaining bytes/final SSE event left without a trailing newline
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      consumeSseLines(buffer.split(/\r?\n/));
+    }
+
+    const trimmed = fullText.trim();
+    if (trimmed) {
+      const truncatedImportOnly =
+        trimmed.length < 32 &&
+        /^(import\s|package\s|#include|using\s)/i.test(trimmed) &&
+        finishReason !== 'STOP';
+      if (truncatedImportOnly) {
+        return { ok: false, transient: true, error: 'Stream interrupted early' };
+      }
+      return { ok: true, text: trimmed, streamed: notifiedFirst };
     }
     return { ok: false, status: 500, message: 'Empty stream response from Gemini.' };
   } finally {
@@ -1256,9 +1360,11 @@ function buildGeminiSystemPrompt(settings, options = {}) {
   const style = options.style || settings.aiStyle || 'code-only';
 
   const parts = [
-    'You are an expert competitive programmer, software engineer, and exam solver inside SmartPaste Pro. ' +
-    'Solve the exact problem with 100% accuracy: handle all edge cases, constraints, integer overflow (use long/BigInteger when needed), complete imports, and exact input/output format. ' +
-    'Never invent dummy placeholders when a real question is asked.'
+    'You are an elite Grandmaster competitive programmer, principal engineer, and 100%-precision exam solver inside SmartPaste Pro. ' +
+    'Before writing your final answer, silently dry-run and verify every step for 100% accuracy with zero mistakes: ' +
+    '(1) For coding problems: choose the asymptotically optimal Beats-99%+ algorithm and lowest memory, prefer primitive arrays (int[128], int[256], int[26], int[]) over slow boxed collections (HashMap<Character, Integer>, HashSet<Character>, Integer[]) on bounded inputs, check empty/single/duplicate/negative/overflow (long/BigInteger) edge cases, match the exact platform class/signature (e.g., class Solution for LeetCode or Main with BufferedReader for stdin/stdout), and include all required imports without syntax errors. ' +
+    '(2) For MCQs, code-output tracing, SQL, math, and aptitude: trace every loop/operator/NULL/edge-case carefully, verify units and indexing, evaluate every option, and never guess. ' +
+    'Never invent dummy placeholders or unverified claims when a real question is asked.'
   ];
 
   if (language) {
@@ -1323,7 +1429,7 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
   const effectiveModelPref = options.model || settings.geminiModel || 'auto';
   const cacheKey = `${effectiveModelPref}|${effectiveLang}|${effectiveStyle}|${effectiveSystemPrompt}|${prompt.trim()}`;
 
-  const cached = getCachedAI(cacheKey);
+  const cached = !options.skipCache ? getCachedAI(cacheKey) : null;
   if (cached) {
     if (onChunk) onChunk(cached.reply, cached.model);
     return { ...cached, cached: true, elapsedMs: Date.now() - startedAt };
@@ -1342,8 +1448,8 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
     return callGeminiModel(model, key, effectiveSystemPrompt, prompt, true, externalControllers, signal);
   };
 
-  // Hedged Fast-Race on top 2 models when in Auto mode (220ms simple / 420ms complex)
-  const hedgeDelayMs = isComplexCodingPrompt(prompt) ? 420 : 220;
+  // Hedged Fast-Race on top 2 models when in Auto mode (give 2.5-Flash 1.2s–2.2s to verify and stream high-accuracy answer before Flash-Lite backup fires)
+  const hedgeDelayMs = isComplexCodingPrompt(prompt) ? 2200 : 1200;
   if (effectiveModelPref === 'auto' && staticCandidates.length >= 2) {
     const firstModel = staticCandidates[0];
     const secondModel = staticCandidates[1];
@@ -1384,7 +1490,7 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
               settled = true;
               if (hedgeTimer) { clearTimeout(hedgeTimer); hedgeTimer = null; }
               try { otherCtrl.abort(); } catch {}
-              const reply = formatProfessionalOutput(attempt.text);
+              const reply = formatProfessionalOutput(attempt.text, effectiveStyle);
               resolve({ success: true, reply, text: reply, provider: 'gemini', model });
               return;
             }
@@ -1449,7 +1555,7 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
       try {
         const attempt = await invokeModel(model, null, onChunk);
         if (attempt.ok) {
-          const reply = formatProfessionalOutput(attempt.text);
+          const reply = formatProfessionalOutput(attempt.text, effectiveStyle);
           const result = { success: true, reply, text: reply, provider: 'gemini', model, elapsedMs: Date.now() - startedAt };
           setCachedAI(cacheKey, { success: true, reply, text: reply, provider: 'gemini', model });
           return result;
@@ -1487,7 +1593,7 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
       try {
         const attempt = await callGeminiModel(model, key, effectiveSystemPrompt, prompt, true, externalControllers);
         if (attempt.ok) {
-          const reply = formatProfessionalOutput(attempt.text);
+          const reply = formatProfessionalOutput(attempt.text, effectiveStyle);
           const result = { success: true, reply, text: reply, provider: 'gemini', model, elapsedMs: Date.now() - startedAt };
           setCachedAI(cacheKey, { success: true, reply, text: reply, provider: 'gemini', model });
           if (onChunk) onChunk(reply, model);
