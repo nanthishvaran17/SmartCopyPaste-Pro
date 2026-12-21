@@ -673,6 +673,9 @@ function initEasyFlow() {
   function setAiSectionOpen(open) {
     if (!aiBody) return;
     if (open) {
+      const studioCard = $('aiAssistantCard');
+      if (studioCard) studioCard.classList.remove('visible');
+      $('headerAIBtn')?.classList.remove('active');
       aiBody.style.display = 'block';
       if (aiStepCard) aiStepCard.classList.add('open');
       if (aiChevron) aiChevron.classList.add('open');
@@ -844,6 +847,7 @@ function initEasyFlow() {
     easyUndoText = $('easyTextInput')?.value || '';
     if (easyUndoText && $('easyUndoBtn')) $('easyUndoBtn').style.display = 'inline-flex';
     setEasyInputText(cleaned);
+    setAiSectionOpen(false);
     showToast('Loaded Gemini code into Auto-Typer! Click START AUTO-TYPING below.', 'success');
     $('easyStartTypingBtn')?.focus();
   });
@@ -1210,6 +1214,8 @@ function initAI() {
     aiCard.classList.toggle('visible', nextVisible);
     if (headerBtn) headerBtn.classList.toggle('active', nextVisible);
     if (nextVisible) {
+      const easyStep = $('easyStepAI');
+      if (easyStep?.classList.contains('open')) $('easyAiToggleBtn')?.click();
       syncAndCheckGeminiKey();
       sendBG('warmupAI').catch(() => {});
       setTimeout(() => {

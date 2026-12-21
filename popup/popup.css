@@ -906,10 +906,11 @@ html[data-size="wide"] .easy-flow-textarea {
   white-space: nowrap;
 }
 
-/* ─── Gemini AI Drawer (Compact Expandable Row) ──────────────────────────── */
+/* ─── Gemini AI Drawer (Compact Row -> Full-Workspace Panel when Open) ──────── */
 .easy-step--collapsible {
   padding: 0;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .easy-ai-icon {
@@ -918,7 +919,22 @@ html[data-size="wide"] .easy-flow-textarea {
 }
 
 .easy-step--collapsible.open {
+  position: absolute;
+  inset: 8px 10px;
+  z-index: 28;
+  background: var(--surface);
   border-color: var(--card-border-hover);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  box-shadow: 0 16px 40px rgba(2, 6, 23, 0.25);
+  animation: sectionFade 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[data-theme="dark"] .easy-step--collapsible.open {
+  background: #10192d;
+  border-color: rgba(96, 165, 250, 0.45);
+  box-shadow: 0 16px 40px rgba(2, 6, 23, 0.55);
 }
 
 .easy-step-toggle {
@@ -978,6 +994,8 @@ html[data-size="wide"] .easy-flow-textarea {
 .easy-ai-body {
   border-top: 1px solid var(--card-border);
   padding: 10px 12px;
+  flex: 1;
+  overflow-y: auto;
   animation: sectionFade 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -1582,7 +1600,8 @@ html[data-size="wide"] .easy-flow-textarea {
 }
 
 .ai-textarea {
-  min-height: 54px;
+  min-height: 44px;
+  max-height: 90px;
   resize: vertical;
   font-family: inherit;
   font-size: 11.5px;
@@ -1591,17 +1610,17 @@ html[data-size="wide"] .easy-flow-textarea {
 
 .ai-quick-prompts {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .ai-chip {
-  padding: 4px 10px;
+  padding: 3px 8px;
   background: var(--surface);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-full);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
