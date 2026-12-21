@@ -9,11 +9,11 @@
 
   const PAGE_W = 595.28; // A4 width in pt
   const PAGE_H = 841.89; // A4 height in pt
-  const MARGIN_L = 42;
-  const MARGIN_R = 42;
-  const CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R;
-  const BODY_TOP = 754;
-  const BODY_BOTTOM = 62;
+  const MARGIN_L = 44;
+  const MARGIN_R = 44;
+  const CONTENT_W = PAGE_W - MARGIN_L - MARGIN_R; // 507.28 pt
+  const BODY_TOP = 742;
+  const BODY_BOTTOM = 64;
 
   function toPdfSafe(str) {
     if (str === null || str === undefined) return '';
@@ -55,7 +55,7 @@
   function wrapLine(line, maxWidth, fontSize, isMono = false) {
     const clean = toPdfSafe(line).replace(/\n/g, '');
     if (!clean) return [''];
-    const maxChars = Math.max(20, Math.floor(maxWidth / (fontSize * (isMono ? 0.6 : 0.52))));
+    const maxChars = Math.max(20, Math.floor(maxWidth / (fontSize * (isMono ? 0.605 : 0.53))));
     if (clean.length <= maxChars) return [clean];
 
     const out = [];
@@ -138,228 +138,321 @@
     const ensureSpace = (neededHeight) => {
       if (y - neededHeight < BODY_BOTTOM) {
         newPage();
+        return true;
       }
+      return false;
     };
 
     const addSectionHeader = (title, countText = '') => {
-      ensureSpace(36);
-      y -= 6;
-      drawRect(cmds, MARGIN_L, y - 3, 3.5, 14, [37, 99, 235]);
-      drawText(cmds, 'F2', 11, MARGIN_L + 10, y, title.toUpperCase(), [15, 23, 42]);
+      ensureSpace(44);
+      y -= 4;
+      drawRect(cmds, MARGIN_L, y - 3, 4, 15, [37, 99, 235]);
+      drawText(cmds, 'F2', 11.5, MARGIN_L + 11, y, title.toUpperCase(), [15, 23, 42]);
       if (countText) {
         const w = approxTextWidth(countText, 8.5, false);
-        drawText(cmds, 'F1', 8.5, PAGE_W - MARGIN_R - w, y + 1, countText, [100, 116, 139]);
+        drawText(cmds, 'F2', 8.5, PAGE_W - MARGIN_R - w, y + 1, countText, [100, 116, 139]);
       }
-      y -= 9;
-      drawLine(cmds, MARGIN_L, y, PAGE_W - MARGIN_R, y, [226, 232, 240], 0.75);
-      y -= 14;
+      y -= 10;
+      drawLine(cmds, MARGIN_L, y, PAGE_W - MARGIN_R, y, [203, 213, 225], 0.85);
+      y -= 16;
     };
 
-    // Start Page 1
     newPage();
 
-    // Executive Summary Box
-    const boxH = 54;
-    drawRect(cmds, MARGIN_L, y - boxH + 10, CONTENT_W, boxH, [248, 250, 252], [203, 213, 225], 0.8);
-    const cols = [
-      { label: 'CLIPBOARD CLIPS', value: String(clipboard.length) },
-      { label: 'SCANNED PAGES', value: String(pagesData.length) },
-      { label: 'QUESTIONS', value: String(questions.length) },
-      { label: 'TYPING SESSIONS', value: String(sessions.length) }
+    // ─── Executive Summary KPI Cards (4 Equal Framed Cards) ──────────────────
+    const cardGap = 10;
+    const cardW = (CONTENT_W - cardGap * 3) / 4;
+    const cardH = 58;
+    const cardBottom = y - cardH + 12;
+    const kpis = [
+      { label: 'CLIPBOARD CLIPS', value: String(clipboard.length), accent: [37, 99, 235] },
+      { label: 'SCANNED PAGES', value: String(pagesData.length), accent: [5, 150, 105] },
+      { label: 'QUESTIONS', value: String(questions.length), accent: [124, 58, 237] },
+      { label: 'TYPING SESSIONS', value: String(sessions.length), accent: [217, 119, 6] }
     ];
-    const colW = CONTENT_W / cols.length;
-    cols.forEach((c, idx) => {
-      const cx = MARGIN_L + idx * colW + 14;
-      if (idx > 0) {
-        drawLine(cmds, MARGIN_L + idx * colW, y - boxH + 18, MARGIN_L + idx * colW, y + 2, [226, 232, 240], 0.6);
-      }
-      drawText(cmds, 'F2', 7.5, cx, y - 5, c.label, [100, 116, 139]);
-      drawText(cmds, 'F2', 15, cx, y - 27, c.value, [37, 99, 235]);
-    });
-    y -= boxH + 12;
 
-    // 1. Clipboard History
+    kpis.forEach((k, idx) => {
+      const cx = MARGIN_L + idx * (cardW + cardGap);
+      drawRect(cmds, cx, cardBottom, cardW, cardH, [248, 250, 252], [203, 213, 225], 0.8);
+      drawRect(cmds, cx, cardBottom + cardH - 3.5, cardW, 3.5, k.accent);
+      drawText(cmds, 'F2', 7.2, cx + 11, cardBottom + cardH - 19, k.label, [100, 116, 139]);
+      drawText(cmds, 'F2', 17, cx + 11, cardBottom + 13, k.value, [15, 23, 42]);
+    });
+    y = cardBottom - 20;
+
+    // ─── 1. Clipboard History ────────────────────────────────────────────────
     addSectionHeader('Clipboard History', `${clipboard.length} item(s)`);
     if (clipboard.length === 0) {
-      drawText(cmds, 'F1', 9.5, MARGIN_L + 6, y, 'No clipboard items recorded.', [100, 116, 139]);
-      y -= 18;
+      drawText(cmds, 'F1', 9.5, MARGIN_L + 8, y, 'No clipboard items recorded.', [100, 116, 139]);
+      y -= 20;
     } else {
       clipboard.forEach((item, idx) => {
         const rawText = toPdfSafe(item.text || '');
         const isCode = item.category === 'code';
         const fontKey = isCode ? 'F3' : 'F1';
-        const fontSize = isCode ? 8.2 : 9;
-        const lineH = isCode ? 11 : 12.5;
-        const innerW = CONTENT_W - 22;
+        const fontSize = isCode ? 8.2 : 9.2;
+        const lineH = isCode ? 12.2 : 13.5;
+        const padX = 12;
+        const innerW = CONTENT_W - padX * 2;
 
+        // Wrap cleanly, capping huge minified blobs at 26 lines for clean readability
         const rawLines = rawText.split('\n');
+        const maxLines = 26;
         const wrappedLines = [];
+        let wasTruncated = false;
         for (const rl of rawLines) {
           const parts = wrapLine(rl, innerW, fontSize, isCode);
           for (const p of parts) {
+            if (wrappedLines.length >= maxLines) {
+              wasTruncated = true;
+              break;
+            }
             wrappedLines.push(p);
-            if (wrappedLines.length >= 48) break;
           }
-          if (wrappedLines.length >= 48) break;
+          if (wasTruncated) break;
         }
-        const totalWrappedNote = rawLines.length > 48 || rawText.length > 3600
-          ? `[... truncated for compact PDF (${rawText.length.toLocaleString()} total chars) ...]`
-          : '';
-        if (totalWrappedNote) wrappedLines.push(totalWrappedNote);
+        if (wasTruncated || rawText.length > 2600) {
+          wrappedLines.push(`[... truncated for neat PDF layout (${rawText.length.toLocaleString()} total chars) ...]`);
+        }
 
-        ensureSpace(44);
+        ensureSpace(56);
         const cat = toPdfSafe(item.category || 'general').toUpperCase();
-        const metaParts = [
-          `#${idx + 1}  [${cat}]`,
-          item.label ? `Label: ${item.label}` : '',
-          `${item.wordCount || 0} words | ${(item.charCount || rawText.length).toLocaleString()} chars`,
-          formatDisplayDate(item.timestamp)
-        ].filter(Boolean).join('   |   ');
+        const metaLeft = `#${idx + 1}  [${cat}]${item.label ? '  ' + toPdfSafe(item.label) : ''}`;
+        const metaRight = `${item.wordCount || 0} words  |  ${(item.charCount || rawText.length).toLocaleString()} chars  |  ${formatDisplayDate(item.timestamp)}`;
 
-        drawRect(cmds, MARGIN_L, y - 5, CONTENT_W, 18, [241, 245, 249], [226, 232, 240], 0.5);
-        drawText(cmds, 'F2', 8.2, MARGIN_L + 8, y, metaParts.slice(0, 96), [30, 41, 59]);
-        y -= 20;
+        // Item Header Bar
+        const hdrH = 22;
+        drawRect(cmds, MARGIN_L, y - 6, CONTENT_W, hdrH, [241, 245, 249], [203, 213, 225], 0.75);
+        drawText(cmds, 'F2', 8.5, MARGIN_L + 10, y + 1, metaLeft.slice(0, 48), [30, 64, 175]);
+        const mrWidth = approxTextWidth(metaRight, 8, false);
+        drawText(cmds, 'F1', 8, PAGE_W - MARGIN_R - 10 - mrWidth, y + 1, metaRight, [100, 116, 139]);
+        y -= 10;
 
-        for (const wl of wrappedLines) {
-          if (y - lineH < BODY_BOTTOM) {
+        // Render code/text body inside crisp framed blocks per page slice
+        let lineIdx = 0;
+        while (lineIdx < wrappedLines.length) {
+          const availLines = Math.floor((y - BODY_BOTTOM - 16) / lineH);
+          if (availLines < 2) {
+            newPage();
+            drawText(cmds, 'F2', 8, MARGIN_L, y, `#${idx + 1} [${cat}] (continued)`, [100, 116, 139]);
+            y -= 14;
+            continue;
+          }
+
+          const sliceCount = Math.min(availLines, wrappedLines.length - lineIdx);
+          const slice = wrappedLines.slice(lineIdx, lineIdx + sliceCount);
+          const boxTop = y + 4;
+          const padTop = 12;
+          const padBottom = 9;
+          const sliceBoxH = padTop + slice.length * lineH + padBottom;
+          const boxBottom = boxTop - sliceBoxH;
+
+          drawRect(cmds, MARGIN_L, boxBottom, CONTENT_W, sliceBoxH, [252, 253, 255], [203, 213, 225], 0.7);
+          drawRect(cmds, MARGIN_L, boxBottom, 3, sliceBoxH, isCode ? [37, 99, 235] : [148, 163, 184]);
+
+          let ty = boxTop - padTop - 2;
+          for (const wl of slice) {
+            drawText(cmds, fontKey, fontSize, MARGIN_L + padX, ty, wl, [30, 41, 59]);
+            ty -= lineH;
+          }
+
+          y = boxBottom - 12;
+          lineIdx += sliceCount;
+
+          if (lineIdx < wrappedLines.length) {
             newPage();
             drawText(cmds, 'F2', 8, MARGIN_L, y, `#${idx + 1} [${cat}] (continued)`, [100, 116, 139]);
             y -= 14;
           }
-          drawLine(cmds, MARGIN_L + 4, y - 2, MARGIN_L + 4, y + lineH - 2, [203, 213, 225], 1.2);
-          drawText(cmds, fontKey, fontSize, MARGIN_L + 12, y, wl, [30, 41, 59]);
-          y -= lineH;
-        }
-        y -= 10;
-      });
-    }
-
-    // 2. Extracted Questions
-    if (questions.length > 0) {
-      addSectionHeader('Extracted Questions', `${questions.length} item(s)`);
-      questions.slice(0, 100).forEach((q, idx) => {
-        ensureSpace(34);
-        const qTitle = `${q.number || idx + 1}. [${(q.type || 'open').toUpperCase()}] ${toPdfSafe(q.text || '')}`;
-        const qLines = wrapLine(qTitle, CONTENT_W - 12, 9.2, false);
-        qLines.forEach((line, lIdx) => {
-          ensureSpace(14);
-          drawText(cmds, lIdx === 0 ? 'F2' : 'F1', 9.2, MARGIN_L + 4, y, line, [15, 23, 42]);
-          y -= 13;
-        });
-        if (Array.isArray(q.options)) {
-          q.options.forEach((opt) => {
-            const optText = `   ${opt.letter || ''}. ${toPdfSafe(opt.text || '')}`;
-            wrapLine(optText, CONTENT_W - 24, 8.8, false).forEach((ol) => {
-              ensureSpace(12);
-              drawText(cmds, 'F1', 8.8, MARGIN_L + 14, y, ol, [71, 85, 105]);
-              y -= 12;
-            });
-          });
         }
         y -= 6;
       });
     }
 
-    // 3. Scanned Pages
+    // ─── 2. Extracted Questions ──────────────────────────────────────────────
+    if (questions.length > 0) {
+      addSectionHeader('Extracted Questions', `${questions.length} item(s)`);
+      questions.slice(0, 100).forEach((q, idx) => {
+        const qTitle = `${q.number || idx + 1}. [${(q.type || 'open').toUpperCase()}] ${toPdfSafe(q.text || '')}`;
+        const qLines = wrapLine(qTitle, CONTENT_W - 24, 9.2, false);
+        const optLines = [];
+        if (Array.isArray(q.options)) {
+          q.options.forEach((opt) => {
+            const oText = `${opt.letter || ''}. ${toPdfSafe(opt.text || '')}`;
+            wrapLine(oText, CONTENT_W - 38, 8.8, false).forEach((ol) => optLines.push(ol));
+          });
+        }
+        const totalH = 14 + qLines.length * 13.5 + optLines.length * 12.5 + 8;
+        ensureSpace(Math.min(totalH, 160));
+
+        const cardTop = y + 4;
+        const cardHeight = 10 + qLines.length * 13.5 + optLines.length * 12.5 + 6;
+        if (y - cardHeight >= BODY_BOTTOM) {
+          drawRect(cmds, MARGIN_L, cardTop - cardHeight, CONTENT_W, cardHeight, [248, 250, 252], [226, 232, 240], 0.7);
+        }
+
+        y -= 8;
+        qLines.forEach((line, lIdx) => {
+          ensureSpace(15);
+          drawText(cmds, lIdx === 0 ? 'F2' : 'F1', 9.2, MARGIN_L + 12, y, line, [15, 23, 42]);
+          y -= 13.5;
+        });
+        optLines.forEach((ol) => {
+          ensureSpace(13);
+          drawText(cmds, 'F1', 8.8, MARGIN_L + 24, y, ol, [71, 85, 105]);
+          y -= 12.5;
+        });
+        y -= 14;
+      });
+    }
+
+    // ─── 3. Scanned Pages ────────────────────────────────────────────────────
     if (pagesData.length > 0) {
       addSectionHeader('Scanned Pages', `${pagesData.length} page(s)`);
       pagesData.slice(0, 50).forEach((p, idx) => {
-        ensureSpace(28);
+        ensureSpace(38);
+        drawRect(cmds, MARGIN_L, y - 24, CONTENT_W, 34, [248, 250, 252], [226, 232, 240], 0.7);
         const title = `${idx + 1}. ${toPdfSafe(p.title || 'Untitled Page')}`;
-        wrapLine(title, CONTENT_W - 10, 9.2, false).forEach((tl) => {
-          ensureSpace(13);
-          drawText(cmds, 'F2', 9.2, MARGIN_L + 4, y, tl, [15, 23, 42]);
-          y -= 13;
-        });
+        drawText(cmds, 'F2', 9.2, MARGIN_L + 10, y - 2, wrapLine(title, CONTENT_W - 24, 9.2, false)[0], [15, 23, 42]);
         const info = `${toPdfSafe(p.domain || '')}  |  ${p.wordCount || 0} words  |  ${formatDisplayDate(p.timestamp)}`;
-        drawText(cmds, 'F1', 8.3, MARGIN_L + 12, y, info.slice(0, 95), [100, 116, 139]);
-        y -= 16;
+        drawText(cmds, 'F1', 8.3, MARGIN_L + 10, y - 16, info.slice(0, 90), [100, 116, 139]);
+        y -= 42;
       });
     }
 
-    // 4. Typing Sessions
+    // ─── 4. Typing Sessions Table (Bordered, Generous Row Height) ────────────
     addSectionHeader('Typing Sessions', `${sessions.length} session(s)`);
     if (sessions.length === 0) {
-      drawText(cmds, 'F1', 9.5, MARGIN_L + 6, y, 'No typing sessions recorded.', [100, 116, 139]);
-      y -= 18;
+      drawText(cmds, 'F1', 9.5, MARGIN_L + 8, y, 'No typing sessions recorded.', [100, 116, 139]);
+      y -= 20;
     } else {
-      ensureSpace(24);
-      drawRect(cmds, MARGIN_L, y - 4, CONTENT_W, 16, [241, 245, 249], [226, 232, 240], 0.5);
-      drawText(cmds, 'F2', 8, MARGIN_L + 8, y, 'MODE', [71, 85, 105]);
-      drawText(cmds, 'F2', 8, MARGIN_L + 110, y, 'SPEED', [71, 85, 105]);
-      drawText(cmds, 'F2', 8, MARGIN_L + 200, y, 'LENGTH', [71, 85, 105]);
-      drawText(cmds, 'F2', 8, MARGIN_L + 300, y, 'STATUS', [71, 85, 105]);
-      drawText(cmds, 'F2', 8, MARGIN_L + 390, y, 'TIMESTAMP', [71, 85, 105]);
-      y -= 18;
+      const colX = [MARGIN_L + 10, MARGIN_L + 112, MARGIN_L + 202, MARGIN_L + 302, MARGIN_L + 394];
+      const drawTableHeader = () => {
+        drawRect(cmds, MARGIN_L, y - 6, CONTENT_W, 20, [226, 232, 240], [203, 213, 225], 0.75);
+        drawText(cmds, 'F2', 8, colX[0], y + 1, 'MODE', [30, 41, 59]);
+        drawText(cmds, 'F2', 8, colX[1], y + 1, 'SPEED', [30, 41, 59]);
+        drawText(cmds, 'F2', 8, colX[2], y + 1, 'LENGTH', [30, 41, 59]);
+        drawText(cmds, 'F2', 8, colX[3], y + 1, 'STATUS', [30, 41, 59]);
+        drawText(cmds, 'F2', 8, colX[4], y + 1, 'TIMESTAMP', [30, 41, 59]);
+        y -= 22;
+      };
+
+      ensureSpace(44);
+      drawTableHeader();
 
       sessions.slice(0, 60).forEach((s, idx) => {
-        ensureSpace(15);
-        if (idx % 2 === 1) {
-          drawRect(cmds, MARGIN_L, y - 3, CONTENT_W, 13, [248, 250, 252], null);
+        if (ensureSpace(20)) {
+          drawTableHeader();
         }
-        drawText(cmds, 'F1', 8.5, MARGIN_L + 8, y, toPdfSafe(s.mode || 'character').toUpperCase(), [30, 41, 59]);
-        drawText(cmds, 'F1', 8.5, MARGIN_L + 110, y, `${s.speed || 60} WPM`, [30, 41, 59]);
-        drawText(cmds, 'F1', 8.5, MARGIN_L + 200, y, `${(s.textLength || 0).toLocaleString()} chars`, [30, 41, 59]);
+        const rowH = 18;
+        const rowBottom = y - 5;
+        drawRect(
+          cmds,
+          MARGIN_L,
+          rowBottom,
+          CONTENT_W,
+          rowH,
+          idx % 2 === 1 ? [248, 250, 252] : [255, 255, 255],
+          [226, 232, 240],
+          0.5
+        );
+        drawText(cmds, 'F2', 8.3, colX[0], y + 1, toPdfSafe(s.mode || 'character').toUpperCase(), [30, 41, 59]);
+        drawText(cmds, 'F1', 8.5, colX[1], y + 1, `${s.speed || 60} WPM`, [51, 65, 85]);
+        drawText(cmds, 'F1', 8.5, colX[2], y + 1, `${(s.textLength || 0).toLocaleString()} chars`, [51, 65, 85]);
+
+        const isDone = Boolean(s.completed);
+        drawRect(
+          cmds,
+          colX[3] - 4,
+          rowBottom + 3,
+          64,
+          12,
+          isDone ? [209, 250, 229] : [254, 243, 199],
+          isDone ? [16, 185, 129] : [245, 158, 11],
+          0.4
+        );
         drawText(
           cmds,
           'F2',
-          8.5,
-          MARGIN_L + 300,
-          y,
-          s.completed ? 'Completed' : 'Partial',
-          s.completed ? [5, 150, 105] : [180, 83, 9]
+          7.8,
+          colX[3] + 4,
+          y + 1,
+          isDone ? 'Completed' : 'Partial',
+          isDone ? [6, 95, 70] : [146, 64, 14]
         );
-        drawText(cmds, 'F1', 8.2, MARGIN_L + 390, y, formatDisplayDate(s.timestamp), [100, 116, 139]);
-        y -= 14;
+        drawText(cmds, 'F1', 8.2, colX[4], y + 1, formatDisplayDate(s.timestamp), [100, 116, 139]);
+        y -= rowH;
       });
-      y -= 8;
+      y -= 16;
     }
 
-    // 5. Settings & Privacy Summary (API Keys Redacted)
+    // ─── 5. Configuration & Privacy Summary Card ────────────────────────────
     addSectionHeader('Configuration & Privacy Summary');
     const geminiConfigured = Boolean(settings?.apiKeys?.gemini);
     const settingsRows = [
-      ['Theme', toPdfSafe(settings.theme || 'dark')],
+      ['Interface Theme', toPdfSafe(settings.theme || 'dark')],
       ['Default Typing Mode / Speed', `${toPdfSafe(settings.typingMode || 'character')} (${settings.typingSpeed || 60} WPM)`],
       ['Gemini Model Preference', toPdfSafe(settings.geminiModel || 'auto')],
       ['Default Code Language', toPdfSafe(settings.aiLanguage || 'auto')],
       ['AI Output Style', toPdfSafe(settings.aiStyle || 'code-only')],
       ['Gemini API Key', geminiConfigured ? 'Configured (Redacted for Security)' : 'Not Configured']
     ];
-    settingsRows.forEach(([k, v]) => {
-      ensureSpace(15);
-      drawText(cmds, 'F2', 8.8, MARGIN_L + 8, y, `${k}:`, [71, 85, 105]);
-      drawText(cmds, 'F1', 8.8, MARGIN_L + 195, y, v, [15, 23, 42]);
-      y -= 14;
+
+    const cfgRowH = 20;
+    ensureSpace(settingsRows.length * cfgRowH + 12);
+    settingsRows.forEach(([k, v], idx) => {
+      const rowBottom = y - 6;
+      drawRect(
+        cmds,
+        MARGIN_L,
+        rowBottom,
+        CONTENT_W,
+        cfgRowH,
+        idx % 2 === 1 ? [248, 250, 252] : [255, 255, 255],
+        [226, 232, 240],
+        0.55
+      );
+      drawText(cmds, 'F2', 8.8, MARGIN_L + 12, y, k, [71, 85, 105]);
+      drawText(
+        cmds,
+        'F1',
+        8.8,
+        MARGIN_L + 210,
+        y,
+        v,
+        k === 'Gemini API Key' && geminiConfigured ? [5, 150, 105] : [15, 23, 42]
+      );
+      y -= cfgRowH;
     });
 
     if (cmds.length > 0) pages.push(cmds);
 
-    // Paint consistent Header and Footer on every page
+    // ─── Paint Header -> Body -> Footer (Preserves Clean Visual & Text Order) ─
     const totalPages = pages.length;
     const pageStreams = pages.map((bodyCmds, pageIdx) => {
       const pageNum = pageIdx + 1;
-      const chrome = [];
+      const header = [];
+      const footer = [];
 
-      // Header band
-      drawRect(chrome, MARGIN_L, 780, CONTENT_W, 34, [15, 23, 42], null);
-      drawRect(chrome, MARGIN_L, 780, 5, 34, [37, 99, 235], null);
-      drawText(chrome, 'F2', 11.5, MARGIN_L + 14, 799, 'SmartPaste Pro', [255, 255, 255]);
-      drawText(chrome, 'F1', 8.2, MARGIN_L + 14, 787, 'Activity, Clipboard & Typing Report', [147, 197, 253]);
+      // Header band (y = 778..816)
+      drawRect(header, MARGIN_L, 778, CONTENT_W, 38, [15, 23, 42], null);
+      drawRect(header, MARGIN_L, 778, 5, 38, [37, 99, 235], null);
+      drawText(header, 'F2', 12, MARGIN_L + 15, 799, 'SmartPaste Pro', [255, 255, 255]);
+      drawText(header, 'F1', 8.5, MARGIN_L + 15, 786, 'Activity, Clipboard & Typing Report', [147, 197, 253]);
 
       const rightHeader = `v${version}  |  Exported ${exportedAt}`;
-      const rhWidth = approxTextWidth(rightHeader, 8.2, false);
-      drawText(chrome, 'F1', 8.2, PAGE_W - MARGIN_R - 12 - rhWidth, 793, rightHeader, [203, 213, 225]);
-      drawLine(chrome, MARGIN_L, 772, PAGE_W - MARGIN_R, 772, [203, 213, 225], 0.8);
+      const rhWidth = approxTextWidth(rightHeader, 8.5, false);
+      drawText(header, 'F1', 8.5, PAGE_W - MARGIN_R - 14 - rhWidth, 793, rightHeader, [203, 213, 225]);
+      drawLine(header, MARGIN_L, 769, PAGE_W - MARGIN_R, 769, [203, 213, 225], 0.85);
 
-      // Footer bar
-      drawLine(chrome, MARGIN_L, 46, PAGE_W - MARGIN_R, 46, [203, 213, 225], 0.75);
-      drawText(chrome, 'F1', 8, MARGIN_L, 31, `SmartPaste Pro v${version}  |  100% Local Privacy Report`, [100, 116, 139]);
+      // Footer bar (y = 26..48)
+      drawLine(footer, MARGIN_L, 48, PAGE_W - MARGIN_R, 48, [203, 213, 225], 0.8);
+      drawText(footer, 'F1', 8.2, MARGIN_L, 32, `SmartPaste Pro v${version}  |  100% Local Privacy Report`, [100, 116, 139]);
       const pageLabel = `Page ${pageNum} of ${totalPages}`;
       const plWidth = approxTextWidth(pageLabel, 8.5, false);
-      drawText(chrome, 'F2', 8.5, PAGE_W - MARGIN_R - plWidth, 31, pageLabel, [51, 65, 85]);
+      drawText(footer, 'F2', 8.5, PAGE_W - MARGIN_R - plWidth, 32, pageLabel, [30, 41, 59]);
 
-      return [...chrome, ...bodyCmds].join('\n');
+      return [...header, ...bodyCmds, ...footer].join('\n');
     });
 
     // Assemble valid PDF 1.4 document with exact byte xref offsets
