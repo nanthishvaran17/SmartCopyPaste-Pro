@@ -13,6 +13,7 @@
   <a href="tests/test-suite.js"><img src="https://img.shields.io/badge/Tests-16%2F16_Passing-10b981?style=for-the-badge" alt="16/16 Tests Passing" /></a>
   <a href="https://ai.google.dev/"><img src="https://img.shields.io/badge/Gemini_2.5-Flash_%7C_Pro-0ea5e9?style=for-the-badge" alt="Gemini 2.5" /></a>
   <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-100%25_Local-06b6d4?style=for-the-badge" alt="100% Local Privacy" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge" alt="MIT License" /></a>
   <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><img src="https://img.shields.io/github/stars/nanthishvaran17/SmartCopyPaste-Pro?style=for-the-badge&color=f59e0b" alt="GitHub Stars" /></a>
 </p>
 
@@ -129,5 +130,5 @@ Everything — clipboard history, extracted questions, typing logs, and settings
 ---
 
 <p align="center">
-  <strong>MIT License</strong> · Built by <a href="https://github.com/nanthishvaran17">@nanthishvaran17</a> · If this saved you time, <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><strong>Star the Repo</strong></a>!
+  <a href="LICENSE"><strong>MIT License</strong></a> · Built by <a href="https://github.com/nanthishvaran17">@nanthishvaran17</a> · If this saved you time, <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><strong>Star the Repo</strong></a>!
 </p>
