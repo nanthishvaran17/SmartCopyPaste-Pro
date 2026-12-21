@@ -2001,12 +2001,13 @@ async function scanPage() {
           target: { tabId: tab.id },
           files: ['content/content-main.js']
         });
-        await new Promise((r) => setTimeout(r, 350));
+        await new Promise((r) => setTimeout(r, 80));
       } catch (err) {
         throw new Error('Please refresh the target webpage and try again.');
       }
     }
 
+    const tStart = performance.now();
     const response = await sendContent(tab.id, { action: 'scanPage' });
     if (!response || !response.success) {
       throw new Error(response?.error || 'Page scan failed.');
@@ -2014,8 +2015,9 @@ async function scanPage() {
 
     lastScanResult = response.data;
     renderScanResults(response.data);
+    const secs = ((performance.now() - tStart) / 1000).toFixed(2);
     if (status) {
-      status.textContent = `Completed! ${response.data.wordCount?.toLocaleString() || 0} words extracted.`;
+      status.textContent = `Completed in ${secs}s! ${response.data.wordCount?.toLocaleString() || 0} words extracted.`;
     }
     $('scanResults').style.display = 'block';
     showToast('Page scanned successfully!', 'success');
@@ -2034,6 +2036,12 @@ function renderScanResults(data) {
   if ($('scanWordCount')) $('scanWordCount').textContent = data.wordCount?.toLocaleString() || '–';
   if ($('scanHeadingsCount')) $('scanHeadingsCount').textContent = data.headings?.length || 0;
   if ($('scanQuestionsCount')) $('scanQuestionsCount').textContent = data.questions?.length || 0;
+
+  const fullPreview = $('scanFullPreview');
+  if (fullPreview) {
+    const content = (data.mainContent || '').trim();
+    fullPreview.textContent = content ? truncate(content, 2400) : 'No page text extracted.';
+  }
 
   // Headings
   const headList = $('headingsList');
@@ -2093,8 +2101,8 @@ function renderScanResults(data) {
           (b) => `
         <div class="result-item" style="flex-direction:column;align-items:flex-start;">
           ${b.language ? `<span class="badge badge--code" style="margin-bottom:4px;">${escapeHtml(b.language)}</span>` : ''}
-          <code style="font-family:monospace;font-size:10px;white-space:pre-wrap;word-break:break-all;">${escapeHtml(truncate(b.code, 200))}</code>
-          <button class="result-copy" style="margin-top:6px;" data-text="${escapeHtml(b.code)}">Copy Snippet</button>
+          <code class="scan-code-preview">${escapeHtml(truncate(b.code, 1200))}</code>
+          <button class="result-copy" style="margin-top:6px;" data-text="${escapeHtml(b.code)}">Copy Snippet (${b.code.length} chars)</button>
         </div>`
         )
         .join('');
@@ -2116,6 +2124,48 @@ function renderScanResults(data) {
 
 function initScanner() {
   $('scanPageBtn')?.addEventListener('click', scanPage);
+
+  $('copyFullScanBtn')?.addEventListener('click', async () => {
+    if (!lastScanResult?.mainContent) {
+      showToast('No page content to copy.', 'warning');
+      return;
+    }
+    await copyToClipboard(lastScanResult.mainContent);
+    showToast('Full page content copied!', 'success');
+  });
+
+  $('scanToTyperBtn')?.addEventListener('click', () => {
+    const content = lastScanResult?.mainContent;
+    if (!content) {
+      showToast('Scan a page first.', 'warning');
+      return;
+    }
+    const easyInput = $('easyTextInput');
+    if (easyInput) {
+      easyInput.value = content;
+      if (typeof updateEasyEditorStats === 'function') updateEasyEditorStats();
+    }
+    navigateTo('dashboard');
+    showToast('Full scanned page loaded into Auto-Typer!', 'success');
+  });
+
+  $('scanAskGeminiBtn')?.addEventListener('click', () => {
+    const content = lastScanResult?.mainContent;
+    if (!content) {
+      showToast('Scan a page first.', 'warning');
+      return;
+    }
+    navigateTo('dashboard');
+    const easyInput = $('easyTextInput');
+    if (easyInput) {
+      easyInput.value = content;
+      if (typeof updateEasyEditorStats === 'function') updateEasyEditorStats();
+    }
+    const promptTa = $('aiPrompt');
+    if (promptTa) promptTa.value = content;
+    $('headerAIBtn')?.click();
+    showToast('Scanned page sent to Gemini AI Studio!', 'info');
+  });
 
   $('saveScanBtn')?.addEventListener('click', async () => {
     if (!lastScanResult) {

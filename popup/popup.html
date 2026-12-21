@@ -607,7 +607,9 @@
             <div class="card-header">
               Page Info
               <div class="header-actions">
-                <button class="btn btn--sm btn--secondary" id="saveScanBtn">Save Scan</button>
+                <button class="btn btn--sm btn--primary" id="scanAskGeminiBtn">Solve with Gemini</button>
+                <button class="btn btn--sm btn--secondary" id="scanToTyperBtn">To Typer</button>
+                <button class="btn btn--sm btn--secondary" id="saveScanBtn">Save</button>
                 <button class="btn btn--sm btn--secondary" id="exportScanBtn">Export</button>
               </div>
             </div>
@@ -618,6 +620,14 @@
               <div class="info-row"><span class="info-label">Headings:</span><span id="scanHeadingsCount" class="info-value">&#8211;</span></div>
               <div class="info-row"><span class="info-label">Questions:</span><span id="scanQuestionsCount" class="info-value">&#8211;</span></div>
             </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              Full Page Content
+              <button class="btn btn--sm btn--secondary" id="copyFullScanBtn">Copy Full Page</button>
+            </div>
+            <div class="scan-full-preview" id="scanFullPreview">No content scanned yet.</div>
           </div>
 
           <div class="card">

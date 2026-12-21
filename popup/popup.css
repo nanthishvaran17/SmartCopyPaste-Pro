@@ -3093,12 +3093,39 @@ html[data-size="wide"] .modal {
 
 .scan-hero {
   text-align: center;
-  padding: 24px 16px;
+  padding: 14px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   border-radius: var(--radius);
+}
+
+.scan-full-preview {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.scan-code-preview {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 110px;
+  overflow-y: auto;
+  width: 100%;
+  display: block;
 }
 
 .scan-icon {

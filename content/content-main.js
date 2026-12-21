@@ -68,101 +68,243 @@ async function handleContentMessage(message) {
   }
 }
 
-// ─── Page Scanner ─────────────────────────────────────────────────────────────
+// ─── Page Scanner (Instant Full-Page Extraction) ─────────────────────────────
 function scanPage() {
+  const t0 = performance.now();
   try {
+    const mainContent = extractMainContent();
+    const headings = extractHeadings();
+    const paragraphs = extractParagraphs(mainContent);
+    const codeBlocks = extractCodeBlocks();
+    const lists = extractLists();
+    const questions = extractQuestionsFromDOM();
+
     const result = {
       title: document.title,
       url: window.location.href,
       domain: window.location.hostname,
-      headings: extractHeadings(),
-      paragraphs: extractParagraphs(),
-      questions: extractQuestionsFromDOM(),
-      codeBlocks: extractCodeBlocks(),
-      lists: extractLists(),
-      mainContent: extractMainContent(),
-      wordCount: 0,
-      charCount: 0,
+      headings,
+      paragraphs,
+      questions,
+      codeBlocks,
+      lists,
+      mainContent,
+      wordCount: mainContent.split(/\s+/).filter(Boolean).length,
+      charCount: mainContent.length,
+      scanDurationMs: Math.max(1, Math.round(performance.now() - t0)),
       scanTime: new Date().toISOString()
     };
-    
-    result.wordCount = result.mainContent.split(/\s+/).filter(Boolean).length;
-    result.charCount = result.mainContent.length;
-    
+
     return { success: true, data: result };
   } catch (err) {
     return { success: false, error: err.message };
   }
 }
 
+function isHiddenOrTemplate(el) {
+  if (!el || el.nodeType !== 1) return false;
+  return Boolean(el.closest('[hidden], [aria-hidden="true"], template, script, style, noscript'));
+}
+
+function collectEditorCode() {
+  const editors = [];
+  const seen = new Set();
+
+  // Monaco Editor (LeetCode, HackerRank, CodeSignal, VS Code Web)
+  document.querySelectorAll('.monaco-editor').forEach((ed) => {
+    const linesWrap = ed.querySelector('.view-lines');
+    if (!linesWrap) return;
+    const lines = Array.from(linesWrap.querySelectorAll('.view-line'))
+      .map((l) => (l.innerText || l.textContent || '').replace(/\u00a0/g, ' ').replace(/\r?\n$/, ''))
+      .filter((l, idx, arr) => l.length > 0 || (idx > 0 && idx < arr.length - 1));
+    const code = lines.join('\n').trim();
+    if (code.length > 10 && !seen.has(code)) {
+      seen.add(code);
+      editors.push({ language: ed.getAttribute('data-mode-id') || '', code });
+    }
+  });
+
+  // CodeMirror 5 & 6
+  document.querySelectorAll('.cm-editor .cm-content, .CodeMirror-code').forEach((ed) => {
+    const lineEls = ed.querySelectorAll('.cm-line, .CodeMirror-line');
+    const code = lineEls.length
+      ? Array.from(lineEls).map((l) => (l.innerText || l.textContent || '').replace(/\u00a0/g, ' ')).join('\n').trim()
+      : (ed.innerText || '').replace(/\u00a0/g, ' ').trim();
+    if (code.length > 10 && !seen.has(code)) {
+      seen.add(code);
+      editors.push({ language: '', code });
+    }
+  });
+
+  // Ace Editor
+  document.querySelectorAll('.ace_editor .ace_text-layer').forEach((ed) => {
+    const lines = Array.from(ed.querySelectorAll('.ace_line')).map((l) => (l.innerText || l.textContent || '').replace(/\u00a0/g, ' '));
+    const code = lines.join('\n').trim();
+    if (code.length > 10 && !seen.has(code)) {
+      seen.add(code);
+      editors.push({ language: '', code });
+    }
+  });
+
+  return editors;
+}
+
 function extractHeadings() {
   const headings = [];
-  const elements = document.querySelectorAll('h1, h2, h3, h4, h5, h6');
-  elements.forEach(el => {
-    const text = el.innerText.trim();
-    if (text && !isNavElement(el)) {
-      headings.push({
-        level: parseInt(el.tagName[1]),
-        text,
-        id: el.id || ''
-      });
+  const seen = new Set();
+  const selectors = 'h1, h2, h3, h4, h5, h6, [role="heading"], [data-cy="question-title"], .text-title-large a, [class*="problem-title"]';
+  document.querySelectorAll(selectors).forEach((el) => {
+    if (isHiddenOrTemplate(el) || isNavElement(el)) return;
+    const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!text || text.length < 2) return;
+    const key = text.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    let level = 2;
+    if (/^H[1-6]$/.test(el.tagName)) {
+      level = parseInt(el.tagName[1], 10);
+    } else if (el.getAttribute('aria-level')) {
+      level = Math.min(6, Math.max(1, parseInt(el.getAttribute('aria-level'), 10) || 2));
+    } else {
+      level = 1;
     }
+    headings.push({ level, text, id: el.id || '' });
   });
   return headings;
 }
 
-function extractParagraphs() {
+function extractParagraphs(fallbackContent) {
   const paragraphs = [];
   const seen = new Set();
-  const elements = document.querySelectorAll('p, article p, main p, .content p, .post-content p');
-  elements.forEach(el => {
-    const text = el.innerText.trim();
-    if (text.length > 30 && !seen.has(text) && !isNavElement(el)) {
+  const selectors = [
+    'p',
+    '[role="paragraph"]',
+    '[data-track-load="description_content"] p',
+    '[data-track-load="description_content"] li',
+    '.question-content p',
+    '.question-content li',
+    '.problem-statement p',
+    'article p',
+    'main p'
+  ].join(', ');
+
+  document.querySelectorAll(selectors).forEach((el) => {
+    if (isHiddenOrTemplate(el) || isNavElement(el)) return;
+    const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (text.length >= 12 && !seen.has(text)) {
       seen.add(text);
       paragraphs.push(text);
     }
   });
-  return paragraphs;
+
+  // Fallback for React/SPA sites that wrap text in <div> blocks instead of <p>
+  if (paragraphs.length < 3) {
+    const raw = typeof fallbackContent === 'string' ? fallbackContent : extractMainContent();
+    raw.split(/\n{2,}/).forEach((chunk) => {
+      const clean = chunk.replace(/\s+/g, ' ').trim();
+      if (clean.length >= 25 && clean.length <= 1200 && !seen.has(clean) && !isNavigationText(clean)) {
+        seen.add(clean);
+        paragraphs.push(clean);
+      }
+    });
+  }
+
+  return paragraphs.slice(0, 60);
 }
 
 function extractMainContent() {
-  // Try semantic elements first
-  const selectors = ['main', 'article', '[role="main"]', '.main-content', '.content', '.post-content', '.article-content', '#content'];
-  for (const sel of selectors) {
-    const el = document.querySelector(sel);
-    if (el) {
-      const text = el.innerText.trim();
-      if (text.length > 200) return text;
+  const parts = [];
+  const seen = new Set();
+
+  // 1. Live full-page visible text (preserves layout line breaks cleanly & captures entire SPA viewport/scroll)
+  if (document.body) {
+    const bodyText = (document.body.innerText || document.body.textContent || '')
+      .replace(/\u00a0/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    if (bodyText) {
+      parts.push(bodyText);
+      seen.add(bodyText.slice(0, 120));
     }
   }
-  // Fallback: body text minus nav/footer
-  const clone = document.body.cloneNode(true);
-  ['nav', 'footer', 'header', 'aside', 'script', 'style', '.nav', '.navigation', '.footer', '.header', '.sidebar', '.advertisement', '.ad'].forEach(sel => {
-    clone.querySelectorAll(sel).forEach(el => el.remove());
+
+  // 2. Clean code editors (Monaco / CodeMirror / Ace without line-number clutter)
+  collectEditorCode().forEach((ed) => {
+    if (!parts[0] || !parts[0].includes(ed.code.slice(0, 60))) {
+      parts.push(ed.code);
+    }
   });
-  return clone.innerText.trim().substring(0, 50000); // Cap at 50k chars
+
+  // 3. Same-origin accessible iframes & Shadow DOM roots (capped for sub-50ms speed)
+  try {
+    document.querySelectorAll('iframe').forEach((frame) => {
+      try {
+        const fBody = frame.contentDocument?.body;
+        if (fBody) {
+          const ft = (fBody.innerText || '').trim();
+          if (ft.length > 30 && !seen.has(ft.slice(0, 120))) {
+            seen.add(ft.slice(0, 120));
+            parts.push(ft);
+          }
+        }
+      } catch { /* cross-origin iframe */ }
+    });
+  } catch { }
+
+  try {
+    let shadowCount = 0;
+    const allEls = document.querySelectorAll('*');
+    for (let i = 0; i < allEls.length && shadowCount < 20; i++) {
+      const sr = allEls[i].shadowRoot;
+      if (sr) {
+        shadowCount++;
+        const st = (sr.textContent || '').replace(/\s+/g, ' ').trim();
+        if (st.length > 40 && !seen.has(st.slice(0, 120))) {
+          seen.add(st.slice(0, 120));
+          parts.push(st);
+        }
+      }
+    }
+  } catch { }
+
+  return parts.join('\n\n').replace(/\n{3,}/g, '\n\n').trim().substring(0, 100000);
 }
 
 function extractCodeBlocks() {
   const blocks = [];
   const seen = new Set();
-  document.querySelectorAll('pre, code, pre code, .code-block, .highlight').forEach(el => {
-    const text = el.innerText.trim();
+
+  // 1. Live code editors first (clean code, no glued line numbers)
+  collectEditorCode().forEach((ed) => {
+    if (!seen.has(ed.code)) {
+      seen.add(ed.code);
+      blocks.push(ed);
+    }
+  });
+
+  // 2. Standard <pre>, code blocks, highlights (avoid duplicating <code> nested inside <pre> or editors)
+  document.querySelectorAll('pre, .code-block, .highlight, code').forEach((el) => {
+    if (isHiddenOrTemplate(el)) return;
+    if (el.closest('.monaco-editor, .cm-editor, .CodeMirror, .ace_editor')) return;
+    if (el.tagName === 'CODE' && el.closest('pre, .code-block, .highlight')) return;
+
+    const text = (el.innerText || el.textContent || '').replace(/\u00a0/g, ' ').trim();
     if (text.length > 10 && !seen.has(text)) {
       seen.add(text);
       blocks.push({
-        language: el.className.match(/language-(\w+)/)?.[1] || '',
+        language: el.className?.toString().match(/language-(\w+)/)?.[1] || '',
         code: text
       });
     }
   });
-  return blocks;
+
+  return blocks.slice(0, 40);
 }
 
 function extractLists() {
   const lists = [];
   document.querySelectorAll('ul, ol').forEach(el => {
-    if (isNavElement(el)) return;
+    if (isHiddenOrTemplate(el) || isNavElement(el)) return;
     const items = Array.from(el.querySelectorAll('li')).map(li => li.innerText.trim()).filter(t => t.length > 0);
     if (items.length > 1) lists.push(items);
   });
@@ -294,13 +436,18 @@ function isNavigationText(text) {
 
 function isNavElement(el) {
   let node = el;
+  const navClsRegex = /\b(navbar|nav-bar|topnav|site-nav|sidebar|site-header|site-footer|breadcrumb|cookie-banner)\b/;
   while (node && node !== document.body) {
+    if (node.matches && node.matches('main, article, [role="main"], [data-track-load="description_content"], .question-content, .problem-statement')) {
+      return false;
+    }
     const tag = node.tagName?.toLowerCase();
     const role = node.getAttribute?.('role');
     const cls = node.className?.toString().toLowerCase() || '';
-    if (['nav', 'header', 'footer'].includes(tag) || 
-        ['navigation', 'banner', 'contentinfo'].includes(role) ||
-        cls.includes('nav') || cls.includes('menu') || cls.includes('footer') || cls.includes('header')) {
+    if (['nav', 'footer', 'aside'].includes(tag) ||
+        ['navigation', 'contentinfo', 'menubar'].includes(role) ||
+        (tag === 'header' && role === 'banner') ||
+        navClsRegex.test(cls)) {
       return true;
     }
     node = node.parentElement;
@@ -524,7 +671,7 @@ async function startTyping(config) {
   sendProgress({ status: 'started', total: text.length, typed: 0, mode });
   showFloatingTyper(text.length, 0);
   
-  const restoreAutoPairing = disableEditorAutoPairing(target);
+  const restoreAutoPairing = await disableEditorAutoPairing(target);
 
   try {
     switch (state.typingMode) {
@@ -781,6 +928,19 @@ function insertUniversalText(rawTarget, text, isSingleChar = false) {
   } catch (err) {}
 
   if (execSuccess) {
+    // Guard against Monaco/CodeMirror auto-indent adding extra spaces after '\n'
+    if (isCodeEditor && text.endsWith('\n') && target.closest && target.closest('.monaco-editor')) {
+      try {
+        const before = (target.value || '').slice(0, target.selectionStart || 0);
+        const lastNl = before.lastIndexOf('\n');
+        const autoIndent = lastNl >= 0 ? before.slice(lastNl + 1) : before;
+        if (autoIndent.length > 0 && /^[ \t]+$/.test(autoIndent)) {
+          for (let k = 0; k < autoIndent.length; k++) {
+            document.execCommand('delete', false, null);
+          }
+        }
+      } catch (e) {}
+    }
     if (isSingleChar && text.length === 1 && !isCodeEditor) {
       dispatchSimulatedKeyEvent(target, text, 'keyup');
     }
@@ -1210,11 +1370,65 @@ let lastUserFocusedTarget = null;
 
 function detectExamLanguage() {
   try {
+    const normalizeLangLabel = (raw) => {
+      if (!raw) return '';
+      const clean = raw.replace(/\s+/g, ' ').trim();
+      const map = {
+        java: 'Java',
+        python: 'Python',
+        python3: 'Python3',
+        'c++': 'C++',
+        cpp: 'C++',
+        c: 'C',
+        javascript: 'JavaScript',
+        typescript: 'TypeScript',
+        'c#': 'C#',
+        csharp: 'C#',
+        go: 'Go',
+        golang: 'Go',
+        rust: 'Rust',
+        kotlin: 'Kotlin',
+        swift: 'Swift',
+        ruby: 'Ruby',
+        php: 'PHP',
+        scala: 'Scala',
+        dart: 'Dart',
+        mysql: 'MySQL',
+        postgresql: 'PostgreSQL',
+        sql: 'SQL'
+      };
+      return map[clean.toLowerCase()] || '';
+    };
+
     const langSelect = document.querySelector('select[id*="lang" i], select[name*="lang" i], select[class*="lang" i]');
     if (langSelect) {
       const selectedOption = langSelect.options[langSelect.selectedIndex];
       if (selectedOption && selectedOption.text) return selectedOption.text.trim();
       if (langSelect.value) return langSelect.value.trim();
+    }
+
+    // Modern coding platforms (LeetCode, HackerRank, CodeSignal) use dropdown buttons near the editor
+    const editorRoot = document.querySelector('.monaco-editor, .cm-editor, .CodeMirror');
+    const toolbarBtns = [];
+    if (editorRoot) {
+      let ancestor = editorRoot.parentElement;
+      for (let i = 0; i < 5 && ancestor; i++) {
+        toolbarBtns.push(...ancestor.querySelectorAll('button, [role="combobox"], [aria-haspopup]'));
+        ancestor = ancestor.parentElement;
+      }
+    }
+    toolbarBtns.push(...document.querySelectorAll('[data-cy="lang-select"], button[aria-haspopup], [role="combobox"], [id*="editor" i] button, [class*="editor" i] button'));
+
+    const seen = new Set();
+    for (const btn of toolbarBtns) {
+      if (!btn || seen.has(btn)) continue;
+      seen.add(btn);
+      if (stealthHost && stealthHost.contains(btn)) continue;
+      if (btn.offsetParent === null) continue;
+      const text = (btn.innerText || btn.textContent || '').trim();
+      if (!text || text.length > 20) continue;
+      const matched = normalizeLangLabel(text);
+      if (matched) return matched;
     }
     const elements = Array.from(document.querySelectorAll('span, div, label, p, button')).filter(el => {
       if (stealthHost && stealthHost.contains(el)) return false;
@@ -1250,6 +1464,53 @@ function getCleanPageSelection() {
 function grabExamQuestionFromPage() {
   const selText = getCleanPageSelection();
   if (selText && selText.length > 10) return selText;
+
+  const cleanExtractedQuestion = (raw) => {
+    if (!raw) return '';
+    let out = raw.replace(/\r\n/g, '\n').trim();
+    // Strip trailing LeetCode footer / discussion / login noise if captured inside a parent wrapper
+    out = out
+      .replace(/\nAccepted\n[\s\S]*$/i, '')
+      .replace(/\nDiscussion\s*\(\d+[\d.,KkMm]*\)[\s\S]*$/i, '')
+      .replace(/\nYou need to log in \/ sign up[\s\S]*$/i, '')
+      .replace(/\nCopyright © \d{4} LeetCode[\s\S]*$/i, '');
+    return out.replace(/\n{3,}/g, '\n\n').trim();
+  };
+
+  // 1. Platform-specific exact problem description containers (LeetCode, HackerRank, Codeforces, GFG, CodeChef)
+  const exactProblemSelectors = [
+    '[data-track-load="description_content"]',
+    '.elfjS',
+    '.question-content__JfgR',
+    '.challenge-body-html',
+    '.problem-statement',
+    '.problems_problem_content__Xm_eO',
+    '[class*="problem_content" i]',
+    '#problem-statement',
+    '.hackdown-content'
+  ];
+
+  for (const sel of exactProblemSelectors) {
+    try {
+      const nodes = Array.from(document.querySelectorAll(sel));
+      for (const el of nodes) {
+        if (stealthHost && stealthHost.contains(el)) continue;
+        if (el.offsetParent === null) continue;
+        const body = cleanExtractedQuestion(el.innerText || '');
+        if (body.length > 40) {
+          // Optionally prepend clean problem title (e.g. "1. Two Sum")
+          const titleEl = document.querySelector('[data-cy="question-title"], .text-title-large a, main h1, h1');
+          const titleText = titleEl && (!stealthHost || !stealthHost.contains(titleEl))
+            ? (titleEl.innerText || '').trim()
+            : '';
+          const combined = titleText && !body.startsWith(titleText)
+            ? `${titleText}\n\n${body}`
+            : body;
+          return combined.slice(0, 4000);
+        }
+      }
+    } catch (e) {}
+  }
 
   const selectors = [
     'div[class*="problem" i]',
@@ -1416,14 +1677,17 @@ function runInMainWorld(codeStr) {
   } catch (e) {}
 }
 
-function disableEditorAutoPairing(target) {
+async function disableEditorAutoPairing(target) {
   // 1. Primary: Use background service worker chrome.scripting (bypasses page CSP completely!)
-  try {
-    chrome.runtime.sendMessage({
-      action: 'mainWorldAction',
-      subAction: 'disableAutoPairing'
-    }).catch(() => {});
-  } catch (e) {}
+  // Await briefly so Monaco/Ace auto-indent is disabled BEFORE the first character/newline types
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
+    try {
+      await chrome.runtime.sendMessage({
+        action: 'mainWorldAction',
+        subAction: 'disableAutoPairing'
+      }).catch(() => {});
+    } catch (e) {}
+  }
 
   // 2. DOM fallback
   runInMainWorld(`
@@ -2674,13 +2938,15 @@ function createStealthHUD() {
     // Hide HUD during typing so screen is completely clear for invigilators
     hideStealthHUD();
 
-    // Ensure editor is clean and behaviours disabled before auto-typing
-    try {
-      chrome.runtime.sendMessage({
-        action: 'mainWorldAction',
-        subAction: 'clearEditor'
-      }).catch(() => {});
-    } catch (e) {}
+    // Ensure editor is clean and auto-pairing disabled BEFORE pasting/typing (prevents race condition)
+    if (isExtensionContextAlive()) {
+      try {
+        await chrome.runtime.sendMessage({
+          action: 'mainWorldAction',
+          subAction: 'clearEditor'
+        });
+      } catch (e) {}
+    }
 
     const isInstant = stealthSelectedMode === 'instant' || stealthSelectedSpeed >= 15000;
     if (isInstant) {
