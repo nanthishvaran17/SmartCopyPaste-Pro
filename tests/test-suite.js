@@ -337,20 +337,46 @@ runTest('UI Integrity: Verify zero emojis in HTML, CSS, and JS', () => {
   }
 });
 
-// 13. AI Integrations: ChatGPT, Claude, and Gemini Dispatch Validation
-runTest('AI Hub: Multi-provider dispatch structure for ChatGPT, Claude, and Gemini', () => {
-  const supportedProviders = ['chatgpt', 'claude', 'gemini'];
-  assert.strictEqual(supportedProviders.length, 3);
-  
-  // Endpoint format verification
-  const endpoints = {
-    chatgpt: 'https://api.openai.com/v1/chat/completions',
-    claude: 'https://api.anthropic.com/v1/messages',
-    gemini: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent'
-  };
-  assert.ok(endpoints.chatgpt.includes('openai.com'));
-  assert.ok(endpoints.claude.includes('anthropic.com'));
-  assert.ok(endpoints.gemini.includes('googleapis.com'));
+// 13. AI Integration: Gemini-Only Studio & Endpoint Validation
+runTest('Gemini AI Studio: Dedicated Gemini dispatch & removed ChatGPT/Claude UI providers', () => {
+  const popupHtml = fs.readFileSync(path.join(__dirname, '..', 'popup', 'popup.html'), 'utf8');
+  const optionsHtml = fs.readFileSync(path.join(__dirname, '..', 'options', 'options.html'), 'utf8');
+  assert.strictEqual(/data-provider="chatgpt"|data-provider="claude"|data-ai-provider="chatgpt"|data-ai-provider="claude"/.test(popupHtml), false, 'popup.html must not contain ChatGPT/Claude provider pills');
+  assert.strictEqual(/keyChatGPT|keyClaude/.test(popupHtml), false, 'popup.html must not contain ChatGPT/Claude API key inputs');
+  assert.strictEqual(/keyChatGPT|keyClaude/.test(optionsHtml), false, 'options.html must not contain ChatGPT/Claude API key inputs');
+  assert.ok(popupHtml.includes('Gemini AI Studio'), 'popup.html must include Gemini AI Studio');
+  assert.ok(popupHtml.includes('easyStripCommentsBtn'), 'popup.html must include Strip Comments quick tool');
+  assert.ok(popupHtml.includes('testGeminiKeyBtn'), 'popup.html must include Gemini key tester');
+});
+
+// 14. Service Worker: Settings Deep-Merge, Gemini Fallback & Pin Sort Verification
+runTest('Service Worker: saveSettings deep-merges apiKeys, Gemini falls back on 503, and pinned clips sort first', () => {
+  const swPath = path.join(__dirname, '..', 'background', 'service-worker.js');
+  const swSrc = fs.readFileSync(swPath, 'utf8');
+
+  assert.ok(swSrc.includes('...(current.apiKeys || {})'), 'saveSettings must preserve existing apiKeys');
+  assert.ok(swSrc.includes('...(incoming.apiKeys || {})'), 'saveSettings must merge incoming apiKeys');
+  assert.ok(swSrc.includes('gemini-2.5-flash-lite'), 'Gemini fallback must include gemini-2.5-flash-lite');
+  assert.ok(swSrc.includes('gemini-2.0-flash'), 'Gemini fallback must include gemini-2.0-flash');
+  assert.ok(swSrc.includes('discoverGeminiModels'), 'Gemini handler must support live model discovery');
+  assert.ok(swSrc.includes('testGeminiKey'), 'Service worker must support testGeminiKey');
+  assert.ok(swSrc.includes('buildGeminiSystemPrompt'), 'Service worker must support language/style prompt builder');
+  assert.ok(swSrc.includes('isFatalAuthError'), 'AI handler must distinguish fatal auth errors from transient 503 errors');
+  assert.ok(swSrc.includes('(b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)'), 'Clipboard history must sort pinned items first');
+});
+
+// 15. Syntax check on all extension JS files
+runTest('Syntax validation across background, content, popup, and options scripts', () => {
+  const { execFileSync } = require('child_process');
+  const jsFiles = [
+    'background/service-worker.js',
+    'content/content-main.js',
+    'popup/popup.js',
+    'options/options.js'
+  ];
+  for (const rel of jsFiles) {
+    execFileSync(process.execPath, ['--check', path.join(__dirname, '..', rel)], { stdio: 'pipe' });
+  }
 });
 
 console.log('\n----------------------------------------------------');

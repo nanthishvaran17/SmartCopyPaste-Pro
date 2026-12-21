@@ -754,9 +754,11 @@ function insertUniversalText(rawTarget, text, isSingleChar = false) {
     return true;
   }
 
-  // 3. Main World direct insertion for code editors (Prevents auto-closing brackets and double braces)
-  const isCodeEditor = !!(target.closest && (target.closest('.ace_editor') || target.closest('.CodeMirror') || target.closest('.monaco-editor') || target.closest('.cm-editor')));
-  if (isCodeEditor) {
+  // 3. Main World direct insertion for Ace & CodeMirror 5 (Prevents auto-closing brackets and double braces)
+  // Note: Monaco (.monaco-editor) and CodeMirror 6 (.cm-editor) work reliably via Strategy A (execCommand insertText)
+  const isLegacyCodeEditor = !!(target.closest && (target.closest('.ace_editor') || target.closest('.CodeMirror')));
+  const isCodeEditor = isLegacyCodeEditor || !!(target.closest && (target.closest('.monaco-editor') || target.closest('.cm-editor')));
+  if (isLegacyCodeEditor) {
     try {
       chrome.runtime.sendMessage({
         action: 'mainWorldAction',
@@ -1018,9 +1020,7 @@ function stopTyping() {
 }
 
 function highlightField(fieldIndex) {
-  const inputs = document.querySelectorAll(
-    'input[type="text"], input[type="search"], input[type="email"], input:not([type]), textarea, [contenteditable="true"], [contenteditable=""]'
-  );
+  const inputs = getAllEditableElements();
   if (inputs[fieldIndex]) {
     inputs[fieldIndex].style.outline = '3px solid #6c63ff';
     inputs[fieldIndex].scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1843,7 +1843,7 @@ function createStealthHUD() {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
     .hud-btn-secondary {
       flex: 1;
@@ -1856,6 +1856,7 @@ function createStealthHUD() {
       font-weight: 600;
       cursor: pointer;
       text-align: center;
+      white-space: nowrap;
       transition: all 0.12s;
     }
     .hud-btn-secondary:hover {
@@ -1863,7 +1864,7 @@ function createStealthHUD() {
       color: #ffffff;
     }
     .hud-btn-primary {
-      flex: 1;
+      flex: 1.2;
       padding: 7px 10px;
       background: #2563eb;
       border: 1px solid #1d4ed8;
@@ -1873,6 +1874,7 @@ function createStealthHUD() {
       font-weight: 600;
       cursor: pointer;
       text-align: center;
+      white-space: nowrap;
       transition: all 0.12s;
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
     }
@@ -2086,6 +2088,14 @@ function createStealthHUD() {
     <div class="hud-body">
       <div class="hud-row-top">
         <button type="button" class="hud-btn-secondary" id="hudGrabBtn">Grab Question</button>
+        <select id="hudLangSelect" title="Target language" style="flex:0 0 auto;height:29px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:0 6px;font-size:11px;font-weight:600;cursor:pointer;">
+          <option value="auto">Auto</option>
+          <option value="Java">Java</option>
+          <option value="Python">Python</option>
+          <option value="C++">C++</option>
+          <option value="C">C</option>
+          <option value="JavaScript">JS</option>
+        </select>
         <button type="button" class="hud-btn-primary" id="hudSolveBtn">Solve with Gemini</button>
       </div>
       <textarea class="hud-textarea" id="hudPromptInput" placeholder="Paste or grab question from the exam page..."></textarea>
@@ -2207,7 +2217,8 @@ function createStealthHUD() {
       solutionBox.textContent = 'Generating solution with Gemini AI...';
     }
 
-    const detectedLang = detectExamLanguage();
+    const manualLang = stealthShadow.getElementById('hudLangSelect')?.value || 'auto';
+    const detectedLang = manualLang !== 'auto' ? manualLang : detectExamLanguage();
     const langPrompt = detectedLang 
       ? `The exam platform is set to ${detectedLang}. You MUST write the complete solution strictly in ${detectedLang}.` 
       : 'Write the complete solution in clean, production-ready code.';
@@ -2216,6 +2227,7 @@ function createStealthHUD() {
       const res = await chrome.runtime.sendMessage({
         action: 'generateAI',
         provider: 'gemini',
+        language: detectedLang || 'auto',
         prompt: `${langPrompt}\nDo NOT include markdown fences, conversational chatter, or explanations. Output ONLY executable raw code ready to compile:\n\n${prompt}`
       });
 

@@ -42,10 +42,11 @@ async function loadSettings() {
     $('pauseDuration').value = s.pauseDuration || 500;
 
     if (s.apiKeys) {
-      if ($('keyChatGPT')) $('keyChatGPT').value = s.apiKeys.chatgpt || '';
-      if ($('keyClaude')) $('keyClaude').value = s.apiKeys.claude || '';
       if ($('keyGemini')) $('keyGemini').value = s.apiKeys.gemini || '';
     }
+    if ($('geminiModel')) $('geminiModel').value = s.geminiModel || 'auto';
+    if ($('aiLanguage')) $('aiLanguage').value = s.aiLanguage || 'auto';
+    if ($('aiStyle')) $('aiStyle').value = s.aiStyle || 'code-only';
 
     const usageRes = await sendBG('getStorageUsage');
     if (usageRes && usageRes.success) {
@@ -78,9 +79,10 @@ $('saveBtn').addEventListener('click', async () => {
     fixedSpeed: $('fixedSpeed').checked === true,
     pauseAfterParagraph: $('pauseAfterParagraph').checked === true,
     pauseDuration: parseInt($('pauseDuration').value) || 500,
+    geminiModel: $('geminiModel')?.value || 'auto',
+    aiLanguage: $('aiLanguage')?.value || 'auto',
+    aiStyle: $('aiStyle')?.value || 'code-only',
     apiKeys: {
-      chatgpt: $('keyChatGPT')?.value.trim() || '',
-      claude: $('keyClaude')?.value.trim() || '',
       gemini: $('keyGemini')?.value.trim() || ''
     }
   };
@@ -134,6 +136,37 @@ $('clearBtn').addEventListener('click', async () => {
     await sendBG('clearAllData');
     showToast('All stored records cleared.', 'info');
     loadSettings();
+  }
+});
+
+$('testGeminiKeyBtn')?.addEventListener('click', async () => {
+  const statusEl = $('geminiKeyTestStatus');
+  const key = $('keyGemini')?.value.trim() || '';
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.style.color = '#94a3b8';
+    statusEl.textContent = 'Testing Gemini API key...';
+  }
+  try {
+    const res = await sendBG('testGeminiKey', { apiKey: key });
+    if (res && res.success) {
+      if (statusEl) {
+        statusEl.style.color = '#10b981';
+        statusEl.textContent = `Key valid! ${res.modelCount} Gemini models available (Top: ${res.topModel}).`;
+      }
+      showToast('Gemini API key verified!', 'success');
+    } else {
+      if (statusEl) {
+        statusEl.style.color = '#ef4444';
+        statusEl.textContent = `Invalid or blocked: ${res?.error || 'Check key'}`;
+      }
+      showToast(res?.error || 'Gemini key test failed', 'error');
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.color = '#ef4444';
+      statusEl.textContent = `Error: ${err.message}`;
+    }
   }
 });
 

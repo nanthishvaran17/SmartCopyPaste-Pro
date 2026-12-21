@@ -136,29 +136,59 @@
       </div>
     </div>
 
-    <!-- AI Provider Integrations -->
+    <!-- AI Provider Integration (Google Gemini) -->
     <div class="card">
-      <div class="card-header">AI Providers & API Keys (ChatGPT · Claude · Gemini)</div>
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label">OpenAI (ChatGPT) API Key</div>
-          <div class="setting-desc">Used for in-popup GPT-4o-mini generation.</div>
-        </div>
-        <input type="password" class="input input--key" id="keyChatGPT" placeholder="sk-...">
-      </div>
-      <div class="setting-row">
-        <div class="setting-info">
-          <div class="setting-label">Anthropic (Claude) API Key</div>
-          <div class="setting-desc">Used for Claude 3.5 Haiku / Sonnet generation.</div>
-        </div>
-        <input type="password" class="input input--key" id="keyClaude" placeholder="sk-ant-...">
-      </div>
+      <div class="card-header">Google Gemini AI Configuration</div>
       <div class="setting-row">
         <div class="setting-info">
           <div class="setting-label">Google Gemini API Key</div>
-          <div class="setting-desc">Free from Google AI Studio (Gemini 1.5 Flash).</div>
+          <div class="setting-desc">Free from Google AI Studio (Auto-Fallback across Gemini models).</div>
         </div>
-        <input type="password" class="input input--key" id="keyGemini" placeholder="AIzaSy...">
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input type="password" class="input input--key" id="keyGemini" placeholder="AIzaSy...">
+          <button type="button" class="btn btn--secondary" id="testGeminiKeyBtn" style="padding:7px 12px;font-size:12px;">Test Key</button>
+        </div>
+      </div>
+      <div id="geminiKeyTestStatus" style="font-size:12px;margin-bottom:8px;display:none;"></div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Default Gemini Model</div>
+          <div class="setting-desc">Preferred Gemini model (automatically switches on high demand).</div>
+        </div>
+        <select class="select" id="geminiModel">
+          <option value="auto">Auto (Smart Fallback)</option>
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+          <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash Lite</option>
+          <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+          <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">Default Code Language</div>
+          <div class="setting-desc">Preferred programming language for Gemini solutions.</div>
+        </div>
+        <select class="select" id="aiLanguage">
+          <option value="auto">Auto-Detect</option>
+          <option value="Java">Java</option>
+          <option value="Python">Python</option>
+          <option value="C++">C++</option>
+          <option value="C">C</option>
+          <option value="JavaScript">JavaScript</option>
+          <option value="SQL">SQL</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <div class="setting-label">AI Output Style</div>
+          <div class="setting-desc">Formatting style for Gemini answers.</div>
+        </div>
+        <select class="select" id="aiStyle">
+          <option value="code-only">Code Only (Clean)</option>
+          <option value="clean-comments">Code + Brief Notes</option>
+          <option value="concise">Exam Concise</option>
+          <option value="detailed">Detailed Explanation</option>
+        </select>
       </div>
     </div>
 

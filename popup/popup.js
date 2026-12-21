@@ -110,13 +110,25 @@ async function copyToClipboard(text) {
 }
 
 // ─── Theme Management ─────────────────────────────────────────────────────────
+let themeToggledByUser = false;
+
 function initTheme() {
   const saved = localStorage.getItem('spp-theme') || 'dark';
   applyTheme(saved);
 
+  // Sync with extension storage settings only if user hasn't toggled manually during startup
+  sendBG('getSettings').then((res) => {
+    if (themeToggledByUser) return;
+    const storedTheme = res?.settings?.theme;
+    if (storedTheme && storedTheme !== document.documentElement.getAttribute('data-theme')) {
+      applyTheme(storedTheme);
+    }
+  }).catch(() => {});
+
   const themeToggle = $('themeToggle');
   if (themeToggle) {
     themeToggle.addEventListener('click', () => {
+      themeToggledByUser = true;
       const current = document.documentElement.getAttribute('data-theme') || 'dark';
       const next = current === 'dark' ? 'light' : 'dark';
       applyTheme(next);
@@ -126,22 +138,26 @@ function initTheme() {
 }
 
 function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem('spp-theme', theme);
+  const normalized = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', normalized);
+  localStorage.setItem('spp-theme', normalized);
   const moonIcon = document.querySelector('.icon-moon');
   const sunIcon = document.querySelector('.icon-sun');
+  const themeToggle = $('themeToggle');
   if (moonIcon && sunIcon) {
-    if (theme === 'dark') {
-      moonIcon.style.display = '';
-      sunIcon.style.display = 'none';
-    } else {
+    if (normalized === 'dark') {
       moonIcon.style.display = 'none';
       sunIcon.style.display = '';
+      if (themeToggle) themeToggle.title = 'Switch to Light Mode';
+    } else {
+      moonIcon.style.display = '';
+      sunIcon.style.display = 'none';
+      if (themeToggle) themeToggle.title = 'Switch to Dark Mode';
     }
   }
   const settingTheme = $('settingTheme');
-  if (settingTheme && settingTheme.value !== theme) {
-    settingTheme.value = theme;
+  if (settingTheme && settingTheme.value !== normalized) {
+    settingTheme.value = normalized;
   }
 }
 
@@ -187,7 +203,7 @@ async function loadDashboard() {
       }
     }
 
-    const clipResult = await sendBG('getClipboardHistory', { filters: { limit: 4 } });
+    const clipResult = await sendBG('getClipboardHistory', { filters: { limit: 3 } });
     const list = $('activityList');
     if (list) {
       if (clipResult && clipResult.success && clipResult.items && clipResult.items.length > 0) {
@@ -246,19 +262,127 @@ function initDashboard() {
 // ─── 1-Click Magic Workflow (Easy Flow) ──────────────────────────────────────
 let easySpeed = 2500;
 let easyMode = 'character';
-let easyAIProvider = 'gemini';
+let easyStartDelay = 0;
+let easyDelayTimer = null;
+let easyLastAIResponse = '';
+let easyUndoText = '';
 let easySyncInterval = null;
 
-function updateEasyEditorStats() {
+function stripCodeComments(code) {
+  if (!code) return '';
+  const isPythonLike = /^\s*(def |class |import |from .+ import |if __name__|print\()/m.test(code);
+  let out = '';
+  let i = 0;
+  let inSingle = false;
+  let inDouble = false;
+  let inBacktick = false;
+
+  while (i < code.length) {
+    const ch = code[i];
+    const next = code[i + 1] || '';
+
+    if (inSingle) {
+      out += ch;
+      if (ch === '\\' && next) { out += next; i += 2; continue; }
+      if (ch === "'") inSingle = false;
+      i++; continue;
+    }
+    if (inDouble) {
+      out += ch;
+      if (ch === '\\' && next) { out += next; i += 2; continue; }
+      if (ch === '"') inDouble = false;
+      i++; continue;
+    }
+    if (inBacktick) {
+      out += ch;
+      if (ch === '\\' && next) { out += next; i += 2; continue; }
+      if (ch === '`') inBacktick = false;
+      i++; continue;
+    }
+
+    if (ch === "'") { inSingle = true; out += ch; i++; continue; }
+    if (ch === '"') { inDouble = true; out += ch; i++; continue; }
+    if (ch === '`') { inBacktick = true; out += ch; i++; continue; }
+
+    // Block comment /* ... */
+    if (!isPythonLike && ch === '/' && next === '*') {
+      i += 2;
+      while (i < code.length && !(code[i] === '*' && code[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    // Single-line comment // ...
+    if (!isPythonLike && ch === '/' && next === '/') {
+      while (i < code.length && code[i] !== '\n') i++;
+      continue;
+    }
+    // Python # comment (ignore #include / C preprocessor)
+    if (isPythonLike && ch === '#') {
+      while (i < code.length && code[i] !== '\n') i++;
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  return out
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function normalizeCodeIndent(text) {
+  return (text || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/\t/g, '  ')
+    .split('\n')
+    .map((line) => line.replace(/[ \t]+$/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function setEasyInputText(val) {
+  const input = $('easyTextInput');
+  if (!input) return;
+  input.value = val;
+  updateEasyEditorStats();
+  if (val) {
+    chrome.storage.local.set({ easyDraftText: val }).catch(() => {});
+  } else {
+    chrome.storage.local.remove('easyDraftText').catch(() => {});
+  }
+}
+
+function updateEasyEditorStats(isTyping = false) {
   const input = $('easyTextInput');
   const val = input ? input.value : '';
   const charCount = val.length;
-  const wordCount = val.trim() ? val.trim().split(/\s+/).length : 0;
+  const wordCount = val.trim() ? val.trim().split(/\s+/).filter(Boolean).length : 0;
   if ($('easyCharCount')) {
-    $('easyCharCount').textContent = `${wordCount} words · ${charCount} chars`;
+    $('easyCharCount').textContent = `${wordCount}w · ${charCount} chars`;
   }
   if ($('easyClearBtn')) {
     $('easyClearBtn').style.display = charCount > 0 ? 'inline-flex' : 'none';
+  }
+  const dot = $('easyStatusDot');
+  const statusText = $('easyStatusText');
+  if (dot && statusText) {
+    dot.classList.remove('status-dot--idle', 'status-dot--ready', 'status-dot--typing');
+    if (isTyping) {
+      dot.classList.add('status-dot--typing');
+      statusText.textContent = 'Typing...';
+    } else if (charCount > 0) {
+      dot.classList.add('status-dot--ready');
+      statusText.textContent = 'Ready';
+    } else {
+      dot.classList.add('status-dot--idle');
+      statusText.textContent = 'Empty';
+    }
   }
 }
 
@@ -284,11 +408,38 @@ function initEasyFlow() {
   // Clear button
   $('easyClearBtn')?.addEventListener('click', () => {
     if ($('easyTextInput')) {
-      $('easyTextInput').value = '';
-      updateEasyEditorStats();
-      chrome.storage.local.remove('easyDraftText').catch(() => {});
+      easyUndoText = $('easyTextInput').value;
+      if (easyUndoText && $('easyUndoBtn')) $('easyUndoBtn').style.display = 'inline-flex';
+      setEasyInputText('');
       $('easyTextInput').focus();
     }
+  });
+
+  // Step 1: Quick Code Transform Buttons
+  $('easyStripCommentsBtn')?.addEventListener('click', () => {
+    const val = $('easyTextInput')?.value || '';
+    if (!val.trim()) return showToast('Enter code in Step 1 first.', 'info');
+    easyUndoText = val;
+    if ($('easyUndoBtn')) $('easyUndoBtn').style.display = 'inline-flex';
+    setEasyInputText(stripCodeComments(val));
+    showToast('Comments stripped cleanly!', 'success');
+  });
+
+  $('easyNormalizeBtn')?.addEventListener('click', () => {
+    const val = $('easyTextInput')?.value || '';
+    if (!val.trim()) return showToast('Enter text or code in Step 1 first.', 'info');
+    easyUndoText = val;
+    if ($('easyUndoBtn')) $('easyUndoBtn').style.display = 'inline-flex';
+    setEasyInputText(normalizeCodeIndent(val));
+    showToast('Indentation & spacing cleaned!', 'success');
+  });
+
+  $('easyUndoBtn')?.addEventListener('click', () => {
+    if (!easyUndoText) return;
+    setEasyInputText(easyUndoText);
+    easyUndoText = '';
+    if ($('easyUndoBtn')) $('easyUndoBtn').style.display = 'none';
+    showToast('Previous text restored.', 'info');
   });
 
   // Step 1: Grab text from webpage
@@ -300,8 +451,7 @@ function initEasyFlow() {
       // Try selected text first
       const selRes = await sendContent(tab.id, { action: 'getSelectedText' }).catch(() => null);
       if (selRes && selRes.success && selRes.text && selRes.text.trim()) {
-        $('easyTextInput').value = selRes.text.trim();
-        updateEasyEditorStats();
+        setEasyInputText(selRes.text.trim());
         showToast('Selected text grabbed from page!', 'success');
         return;
       }
@@ -315,13 +465,11 @@ function initEasyFlow() {
           if (q.options && q.options.length > 0) {
             qText += '\n' + q.options.map((o) => `${o.letter}. ${o.text}`).join('\n');
           }
-          $('easyTextInput').value = qText;
-          updateEasyEditorStats();
+          setEasyInputText(qText);
           showToast('Question grabbed from page!', 'success');
           return;
         } else if (scanRes.data.codeBlocks && scanRes.data.codeBlocks.length > 0) {
-          $('easyTextInput').value = scanRes.data.codeBlocks[0].code;
-          updateEasyEditorStats();
+          setEasyInputText(scanRes.data.codeBlocks[0].code);
           showToast('Code block grabbed from page!', 'success');
           return;
         }
@@ -333,23 +481,30 @@ function initEasyFlow() {
     }
   });
 
-  // Step 1: Paste clipboard
+  // Step 1: Paste clipboard (with fallback to latest saved clip)
   $('easyPasteClipBtn')?.addEventListener('click', async () => {
+    let text = '';
     try {
-      const text = await navigator.clipboard.readText();
-      if (text && text.trim()) {
-        $('easyTextInput').value = text.trim();
-        updateEasyEditorStats();
-        showToast('Clipboard text loaded!', 'success');
-      } else {
-        showToast('Clipboard is empty', 'info');
+      text = await navigator.clipboard.readText();
+    } catch {
+      text = '';
+    }
+    if (!text || !text.trim()) {
+      const hist = await sendBG('getClipboardHistory', { filters: { limit: 1 } }).catch(() => null);
+      if (hist && hist.success && hist.items && hist.items.length > 0) {
+        text = hist.items[0].text || '';
       }
-    } catch (err) {
-      showToast('Clipboard permission needed or empty', 'error');
+    }
+    if (text && text.trim()) {
+      setEasyInputText(text.trim());
+      showToast('Clipboard text loaded!', 'success');
+    } else {
+      showToast('Clipboard is empty', 'info');
     }
   });
 
-  // Step 2: Collapsible Toggle for AI Section
+  // Step 2: Collapsible Toggle for Gemini AI Section
+  const aiStepCard = $('easyStepAI');
   const aiToggleBtn = $('easyAiToggleBtn');
   const aiBody = $('easyAiBody');
   const aiChevron = $('easyAiChevron');
@@ -359,20 +514,20 @@ function initEasyFlow() {
     if (!aiBody) return;
     if (open) {
       aiBody.style.display = 'block';
+      if (aiStepCard) aiStepCard.classList.add('open');
       if (aiChevron) aiChevron.classList.add('open');
       if (aiStatusPill) {
-        aiStatusPill.textContent = easyAIProvider.toUpperCase();
-        aiStatusPill.style.color = 'var(--primary)';
-        aiStatusPill.style.borderColor = 'var(--primary)';
+        aiStatusPill.textContent = 'GEMINI';
+        aiStatusPill.classList.add('active');
       }
       checkInlineKey();
     } else {
       aiBody.style.display = 'none';
+      if (aiStepCard) aiStepCard.classList.remove('open');
       if (aiChevron) aiChevron.classList.remove('open');
       if (aiStatusPill) {
-        aiStatusPill.textContent = 'Click to open';
-        aiStatusPill.style.color = '';
-        aiStatusPill.style.borderColor = '';
+        aiStatusPill.textContent = 'Gemini AI';
+        aiStatusPill.classList.remove('active');
       }
     }
   }
@@ -382,56 +537,42 @@ function initEasyFlow() {
     setAiSectionOpen(!isCurrentlyOpen);
   });
 
-  // Step 2: AI Provider selection
+  // Step 2: Gemini Key check & default sync
   async function checkInlineKey() {
     const settingsRes = await sendBG('getSettings').catch(() => null);
-    const keys = settingsRes?.settings?.apiKeys || {};
-    const key = keys[easyAIProvider];
+    const s = settingsRes?.settings || {};
+    const key = s.apiKeys?.gemini || '';
     const keyBox = $('easyAiKeyInline');
-    const keyInput = $('easyInlineKeyInput');
     if (!key && keyBox) {
       keyBox.style.display = 'flex';
-      if (keyInput) keyInput.placeholder = `Paste ${easyAIProvider.toUpperCase()} key (e.g. AQ... or AIza...)`;
     } else if (keyBox) {
       keyBox.style.display = 'none';
     }
+    if ($('easyAiLang') && s.aiLanguage && $('easyAiLang').value === 'auto') {
+      $('easyAiLang').value = s.aiLanguage;
+    }
+    if ($('easyAiModel') && s.geminiModel && $('easyAiModel').value === 'auto') {
+      $('easyAiModel').value = s.geminiModel;
+    }
   }
-
-  $$('.easy-provider-pill').forEach((pill) => {
-    pill.addEventListener('click', () => {
-      $$('.easy-provider-pill').forEach((p) => p.classList.remove('active'));
-      pill.classList.add('active');
-      easyAIProvider = pill.dataset.provider;
-      const tag = $('easyAiProviderTag');
-      if (tag) tag.textContent = pill.textContent;
-      if (aiStatusPill) aiStatusPill.textContent = pill.textContent.toUpperCase();
-      checkInlineKey();
-    });
-  });
 
   // Save inline key button
   $('easySaveInlineKeyBtn')?.addEventListener('click', async () => {
     const val = $('easyInlineKeyInput')?.value.trim();
     if (!val) {
-      showToast('Please enter an API key!', 'info');
+      showToast('Please enter your Gemini API key!', 'info');
       return;
     }
-    const settingsRes = await sendBG('getSettings').catch(() => null);
-    const current = settingsRes?.settings || {};
-    const apiKeys = current.apiKeys || {};
-    apiKeys[easyAIProvider] = val;
-
-    await sendBG('saveSettings', { settings: { ...current, apiKeys } });
-    showToast(`${easyAIProvider.toUpperCase()} key saved successfully!`, 'success');
+    await sendBG('saveSettings', { settings: { apiKeys: { gemini: val } } });
+    showToast('Gemini API key saved successfully!', 'success');
     if ($('easyAiKeyInline')) $('easyAiKeyInline').style.display = 'none';
-    const fieldId = easyAIProvider === 'chatgpt' ? 'keyChatGPT' : easyAIProvider === 'claude' ? 'keyClaude' : 'keyGemini';
-    if ($(fieldId)) $(fieldId).value = val;
+    if ($('easyInlineKeyInput')) $('easyInlineKeyInput').value = '';
+    if ($('keyGemini')) $('keyGemini').value = val;
   });
 
   checkInlineKey();
 
-  // Step 2: Ask AI to solve / fix code
-  $('easyAiSolveBtn')?.addEventListener('click', async () => {
+  async function runEasyGemini(mode = 'solve') {
     const text = $('easyTextInput')?.value.trim();
     if (!text) {
       showToast('Please paste or grab text in Step 1 first!', 'info');
@@ -442,62 +583,124 @@ function initEasyFlow() {
     const resultBox = $('easyAiResultBox');
     const resultText = $('easyAiResultText');
     const solveBtn = $('easyAiSolveBtn');
+    const fixBtn = $('easyAiFixBtn');
+    const useBtn = $('easyUseAiResultBtn');
+    const copyBtn = $('easyCopyAiBtn');
+    const saveBtn = $('easySaveAiBtn');
+    const tag = $('easyAiProviderTag');
 
+    easyLastAIResponse = '';
+    if (useBtn) useBtn.style.display = 'none';
+    if (copyBtn) copyBtn.style.display = 'none';
+    if (saveBtn) saveBtn.style.display = 'none';
     if (resultBox) resultBox.style.display = 'block';
-    if (resultText) resultText.textContent = `Analyzing and solving with ${easyAIProvider.toUpperCase()}...`;
+    if (tag) tag.textContent = 'Gemini';
+    if (resultText) {
+      resultText.classList.remove('ai-response-content--error');
+      resultText.textContent = mode === 'fix'
+        ? 'Debugging and optimizing with Gemini AI...'
+        : 'Solving with Gemini AI...';
+    }
     if (solveBtn) solveBtn.disabled = true;
+    if (fixBtn) fixBtn.disabled = true;
+
+    const language = $('easyAiLang')?.value || 'auto';
+    const model = $('easyAiModel')?.value || 'auto';
+    const prompt = mode === 'fix'
+      ? `Find and fix all bugs, edge cases, and syntax issues in this code, and return the clean working version:\n\n${text}`
+      : `Solve this question or write the complete, clean, working code for the following:\n\n${text}`;
 
     try {
-      const prompt = `Solve this question or fix and write the complete, clean code for the following:\n\n${text}`;
       const res = await sendBG('generateAI', {
-        provider: easyAIProvider,
+        provider: 'gemini',
         prompt,
-        task: 'solve'
+        language,
+        model,
+        task: mode
       });
 
       if (res && res.success && res.text) {
+        easyLastAIResponse = res.text;
+        if (tag) tag.textContent = res.model ? `Gemini · ${res.model}` : 'Gemini';
         if (resultText) resultText.textContent = res.text;
-        showToast('AI Solution generated!', 'success');
+        if (useBtn) useBtn.style.display = '';
+        if (copyBtn) copyBtn.style.display = '';
+        if (saveBtn) saveBtn.style.display = '';
+        if (typeof saveRecentGeminiOutput === 'function') {
+          saveRecentGeminiOutput(text, res.text, res.model || 'gemini');
+        }
+        showToast('Gemini solution ready!', 'success');
       } else {
-        const errMsg = res?.error || 'AI generation failed. Check API key in Settings or click Open Web AI.';
-        if (resultText) resultText.textContent = errMsg;
+        const errMsg = res?.error || 'Gemini generation failed. Check API key in Settings or click Open Web.';
+        if (resultText) {
+          resultText.classList.add('ai-response-content--error');
+          resultText.textContent = `Error: ${errMsg}`;
+        }
+        if (errMsg.toLowerCase().includes('api key') && $('easyAiKeyInline')) {
+          $('easyAiKeyInline').style.display = 'flex';
+        }
         showToast(errMsg, 'error');
       }
     } catch (err) {
-      if (resultText) resultText.textContent = `Error: ${err.message}`;
+      if (resultText) {
+        resultText.classList.add('ai-response-content--error');
+        resultText.textContent = `Error: ${err.message}`;
+      }
       showToast(err.message, 'error');
     } finally {
       if (solveBtn) solveBtn.disabled = false;
+      if (fixBtn) fixBtn.disabled = false;
     }
-  });
+  }
 
-  // Step 2: Open Web AI
+  // Step 2: Ask Gemini to solve / fix code
+  $('easyAiSolveBtn')?.addEventListener('click', () => runEasyGemini('solve'));
+  $('easyAiFixBtn')?.addEventListener('click', () => runEasyGemini('fix'));
+
+  // Step 2: Open Gemini Web
   $('easyAiWebBtn')?.addEventListener('click', () => {
     const query = $('easyTextInput')?.value.trim();
-    sendBG('openAIWeb', { provider: easyAIProvider, query }).catch(() => {});
-    showToast(`Opening ${easyAIProvider} in browser...`, 'info');
+    sendBG('openAIWeb', { provider: 'gemini', text: query }).catch(() => {});
+    showToast('Opening Gemini in browser...', 'info');
   });
 
   // Step 2: Use AI result for typing
   $('easyUseAiResultBtn')?.addEventListener('click', () => {
-    const text = $('easyAiResultText')?.textContent.trim();
-    if (text) {
-      // Remove any stray markdown formatting asterisks
-      const cleaned = text.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/^#{1,6}\s+/gm, '');
-      $('easyTextInput').value = cleaned;
-      updateEasyEditorStats();
-      showToast('Loaded AI code into Auto-Typer! Click START AUTO-TYPING below.', 'success');
-      $('easyStartTypingBtn')?.focus();
+    const text = easyLastAIResponse.trim();
+    if (!text) {
+      showToast('No valid Gemini solution to load yet.', 'warning');
+      return;
     }
+    const cleaned = text.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/^#{1,6}\s+/gm, '');
+    easyUndoText = $('easyTextInput')?.value || '';
+    if (easyUndoText && $('easyUndoBtn')) $('easyUndoBtn').style.display = 'inline-flex';
+    setEasyInputText(cleaned);
+    showToast('Loaded Gemini code into Auto-Typer! Click START AUTO-TYPING below.', 'success');
+    $('easyStartTypingBtn')?.focus();
   });
 
   // Step 2: Copy AI result
   $('easyCopyAiBtn')?.addEventListener('click', async () => {
-    const text = $('easyAiResultText')?.textContent;
-    if (text) {
-      const cleaned = text.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/^#{1,6}\s+/gm, '');
-      await copyToClipboard(cleaned.trim());
-      showToast('AI solution copied to clipboard!', 'success');
+    const text = easyLastAIResponse.trim();
+    if (!text) {
+      showToast('No valid Gemini solution to copy yet.', 'warning');
+      return;
+    }
+    const cleaned = text.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\n]+)\*/g, '$1').replace(/^#{1,6}\s+/gm, '');
+    await copyToClipboard(cleaned.trim());
+    showToast('Gemini solution copied to clipboard!', 'success');
+  });
+
+  // Step 2: Save AI result to clipboard history
+  $('easySaveAiBtn')?.addEventListener('click', async () => {
+    const text = easyLastAIResponse.trim();
+    if (!text) return;
+    const res = await sendBG('saveClipboardItem', {
+      item: { text, category: 'answer', label: 'Gemini AI Solution', savedFrom: 'gemini_solver' }
+    });
+    if (res && res.success) {
+      showToast('Saved Gemini solution to clipboard!', 'success');
+      loadDashboard();
     }
   });
 
@@ -515,7 +718,7 @@ function initEasyFlow() {
     }
   });
 
-  // Step 3: Speed selection
+  // Step 3: Speed & Start Delay selection
   $$('.easy-speed-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       $$('.easy-speed-btn').forEach((b) => b.classList.remove('active'));
@@ -526,17 +729,15 @@ function initEasyFlow() {
     });
   });
 
-  // Step 3: Start Auto-Typing
-  $('easyStartTypingBtn')?.addEventListener('click', async () => {
-    const text = $('easyTextInput')?.value;
-    if (!text || !text.trim()) {
-      showToast('Please enter or paste text to type!', 'info');
-      $('easyTextInput')?.focus();
-      return;
-    }
+  $$('.easy-delay-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      $$('.easy-delay-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      easyStartDelay = parseInt(btn.dataset.delay || '0', 10);
+    });
+  });
 
-    chrome.storage.local.set({ easyDraftText: text }).catch(() => {});
-
+  async function executeEasyTypingNow(text) {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab) return showToast('No active tab found', 'error');
@@ -562,17 +763,65 @@ function initEasyFlow() {
         if ($('easyProgressWrap')) $('easyProgressWrap').style.display = 'block';
         if ($('easyProgressBar')) $('easyProgressBar').style.width = '10%';
         if ($('easyProgressPercent')) $('easyProgressPercent').textContent = 'Typing...';
+        updateEasyEditorStats(true);
         startEasyPolling();
       } else {
+        resetEasyTypingUI();
         showToast(res?.error || 'Could not start typing. Click into your code editor on the page first!', 'error');
       }
     } catch (err) {
+      resetEasyTypingUI();
       showToast('Typing error: ' + err.message, 'error');
     }
+  }
+
+  // Step 3: Start Auto-Typing (supports 0s / 3s / 5s prep countdown)
+  $('easyStartTypingBtn')?.addEventListener('click', async () => {
+    const text = $('easyTextInput')?.value;
+    if (!text || !text.trim()) {
+      showToast('Please enter or paste text to type!', 'info');
+      $('easyTextInput')?.focus();
+      return;
+    }
+
+    chrome.storage.local.set({ easyDraftText: text }).catch(() => {});
+
+    if (easyStartDelay <= 0) {
+      await executeEasyTypingNow(text);
+      return;
+    }
+
+    let remaining = easyStartDelay;
+    if ($('easyStartTypingBtn')) $('easyStartTypingBtn').style.display = 'none';
+    if ($('easyStopTypingBtn')) $('easyStopTypingBtn').style.display = 'inline-flex';
+    if ($('easyProgressWrap')) $('easyProgressWrap').style.display = 'block';
+    if ($('easyProgressBar')) $('easyProgressBar').style.width = '0%';
+    if ($('easyProgressStatus')) $('easyProgressStatus').textContent = `Click target box — starting in ${remaining}s...`;
+    if ($('easyProgressPercent')) $('easyProgressPercent').textContent = `${remaining}s`;
+
+    clearInterval(easyDelayTimer);
+    easyDelayTimer = setInterval(async () => {
+      remaining--;
+      if (remaining > 0) {
+        if ($('easyProgressStatus')) $('easyProgressStatus').textContent = `Click target box — starting in ${remaining}s...`;
+        if ($('easyProgressPercent')) $('easyProgressPercent').textContent = `${remaining}s`;
+      } else {
+        clearInterval(easyDelayTimer);
+        easyDelayTimer = null;
+        await executeEasyTypingNow(text);
+      }
+    }, 1000);
   });
 
   // Step 3: Stop Auto-Typing
   $('easyStopTypingBtn')?.addEventListener('click', async () => {
+    if (easyDelayTimer) {
+      clearInterval(easyDelayTimer);
+      easyDelayTimer = null;
+      resetEasyTypingUI();
+      showToast('Countdown cancelled.', 'info');
+      return;
+    }
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (tab) {
@@ -670,40 +919,143 @@ function resetEasyTypingUI() {
   if ($('easyStopTypingBtn')) $('easyStopTypingBtn').style.display = 'none';
   if ($('easyProgressWrap')) $('easyProgressWrap').style.display = 'none';
   if ($('easyProgressBar')) $('easyProgressBar').style.width = '0%';
+  updateEasyEditorStats(false);
 }
 
-// ─── AI Intelligence Hub (ChatGPT · Claude · Gemini) ─────────────────────────
-let currentAIProvider = 'gemini';
+// ─── Gemini AI Studio ─────────────────────────────────────────────────────────
 let lastAIResponse = '';
+let lastAIPrompt = '';
+let recentGeminiOutputs = [];
+
+async function saveRecentGeminiOutput(prompt, reply, model) {
+  recentGeminiOutputs.unshift({
+    id: String(Date.now()),
+    prompt: truncate(prompt, 55),
+    reply,
+    model,
+    time: new Date().toISOString()
+  });
+  if (recentGeminiOutputs.length > 5) recentGeminiOutputs = recentGeminiOutputs.slice(0, 5);
+  chrome.storage.local.set({ gemini_recent_outputs: recentGeminiOutputs }).catch(() => {});
+  renderRecentGeminiOutputs();
+}
+
+function renderRecentGeminiOutputs() {
+  const wrap = $('aiHistoryWrap');
+  const list = $('aiHistoryList');
+  if (!wrap || !list) return;
+  if (!recentGeminiOutputs.length) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  list.innerHTML = recentGeminiOutputs
+    .map(
+      (item) => `
+      <button type="button" class="ai-history-pill" data-ai-hist-id="${escapeHtml(item.id)}" title="Click to reload this output">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">${escapeHtml(item.prompt)}</span>
+        <span class="badge badge--code">${escapeHtml(item.model || 'gemini')}</span>
+      </button>`
+    )
+    .join('');
+
+  list.querySelectorAll('[data-ai-hist-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const found = recentGeminiOutputs.find((x) => x.id === btn.dataset.aiHistId);
+      if (!found) return;
+      lastAIResponse = found.reply;
+      if ($('aiResponseWrap')) $('aiResponseWrap').style.display = 'block';
+      if ($('aiProviderBadge')) $('aiProviderBadge').textContent = `GEMINI · ${found.model || 'saved'}`;
+      if ($('aiResponseContent')) {
+        $('aiResponseContent').classList.remove('ai-response-content--error');
+        $('aiResponseContent').textContent = found.reply;
+      }
+      if ($('aiResponseActions')) $('aiResponseActions').style.display = 'flex';
+    });
+  });
+}
+
+function openGeminiStudioWithPrompt(promptText, autoRun = true) {
+  navigateTo('dashboard');
+  const aiCard = $('aiAssistantCard');
+  const headerBtn = $('headerAIBtn');
+  if (aiCard) {
+    aiCard.classList.add('visible');
+    if (headerBtn) headerBtn.classList.add('active');
+    if ($('aiPrompt')) $('aiPrompt').value = promptText;
+    setTimeout(() => {
+      aiCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (autoRun) $('aiRunBtn')?.click();
+    }, 100);
+  }
+}
 
 function initAI() {
-  $('headerAIBtn')?.addEventListener('click', () => {
-    navigateTo('dashboard');
-    const aiCard = $('aiAssistantCard');
-    if (aiCard) {
-      const isHidden = window.getComputedStyle(aiCard).display === 'none';
-      if (isHidden) {
-        aiCard.classList.add('visible');
-        setTimeout(() => {
-          aiCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          $('aiPrompt')?.focus();
-        }, 80);
-      } else {
-        aiCard.classList.remove('visible');
-      }
+  chrome.storage.local.get(['gemini_recent_outputs'], (data) => {
+    if (data && Array.isArray(data.gemini_recent_outputs)) {
+      recentGeminiOutputs = data.gemini_recent_outputs;
+      renderRecentGeminiOutputs();
     }
   });
 
-  // Provider pills
-  $$('.ai-provider-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      $$('.ai-provider-pill').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentAIProvider = btn.dataset.aiProvider;
-      const label = currentAIProvider === 'chatgpt' ? 'ChatGPT (GPT-4o-mini)' : currentAIProvider === 'claude' ? 'Claude (Claude 3.5)' : 'Gemini (1.5 Flash)';
-      if ($('activeAIProviderLabel')) $('activeAIProviderLabel').textContent = label;
-      showToast(`Selected: ${label}`, 'info');
+  async function syncAndCheckGeminiKey() {
+    const settingsRes = await sendBG('getSettings').catch(() => null);
+    const s = settingsRes?.settings || {};
+    const key = s.apiKeys?.gemini || '';
+    const keyBox = $('aiHubKeyInline');
+    if (!key && keyBox) {
+      keyBox.style.display = 'flex';
+    } else if (keyBox) {
+      keyBox.style.display = 'none';
+    }
+    if ($('aiLangSelect') && s.aiLanguage) $('aiLangSelect').value = s.aiLanguage;
+    if ($('aiModelSelect') && s.geminiModel) $('aiModelSelect').value = s.geminiModel;
+    if ($('aiStyleSelect') && s.aiStyle) $('aiStyleSelect').value = s.aiStyle;
+  }
+
+  $('aiHubSaveInlineKeyBtn')?.addEventListener('click', async () => {
+    const val = $('aiHubInlineKeyInput')?.value.trim();
+    if (!val) {
+      showToast('Please enter a Gemini API key!', 'info');
+      return;
+    }
+    const res = await sendBG('saveSettings', {
+      settings: { apiKeys: { gemini: val } }
     });
+    if (res && res.success) {
+      showToast('Gemini API key saved successfully!', 'success');
+      if ($('aiHubKeyInline')) $('aiHubKeyInline').style.display = 'none';
+      if ($('aiHubInlineKeyInput')) $('aiHubInlineKeyInput').value = '';
+      if ($('keyGemini')) $('keyGemini').value = val;
+    } else {
+      showToast('Failed to save API key.', 'error');
+    }
+  });
+
+  const toggleAiHub = (forceState) => {
+    const aiCard = $('aiAssistantCard');
+    const headerBtn = $('headerAIBtn');
+    if (!aiCard) return;
+    const isVisible = aiCard.classList.contains('visible');
+    const nextVisible = typeof forceState === 'boolean' ? forceState : !isVisible;
+    aiCard.classList.toggle('visible', nextVisible);
+    if (headerBtn) headerBtn.classList.toggle('active', nextVisible);
+    if (nextVisible) {
+      syncAndCheckGeminiKey();
+      setTimeout(() => {
+        aiCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('aiPrompt')?.focus();
+      }, 80);
+    }
+  };
+
+  $('headerAIBtn')?.addEventListener('click', () => {
+    navigateTo('dashboard');
+    toggleAiHub();
+  });
+
+  $('closeAiHubBtn')?.addEventListener('click', () => {
+    toggleAiHub(false);
   });
 
   // Quick Task Prompt Chips
@@ -714,11 +1066,22 @@ function initAI() {
       if (!promptTa) return;
       const cur = promptTa.value.trim();
 
+      if (task === 'strip_comments' && cur) {
+        promptTa.value = stripCodeComments(cur);
+        showToast('Removed comments from prompt code!', 'success');
+        promptTa.focus();
+        return;
+      }
+
       const prefixes = {
-        solve: 'Solve this question step-by-step and provide the final correct answer:\n\n',
-        explain: 'Explain this code snippet, identify any bugs, and provide the clean optimized code:\n\n',
-        summarize: 'Summarize the following content into clear, concise, bullet points:\n\n',
-        humanize: 'Rewrite and polish this text to sound natural, professional, and clear:\n\n'
+        solve: 'Solve this question step-by-step or provide the complete working code:\n\n',
+        debug: 'Find and fix all bugs in this code and output the clean working code:\n\n',
+        optimize: 'Optimize this code for best time and space complexity and output the clean code:\n\n',
+        explain: 'Explain this code clearly, point out any edge cases, and show the clean improved version:\n\n',
+        mcq: 'Select the exact correct MCQ option and give a 1-line explanation:\n\n',
+        summarize: 'Summarize the following content into clear, concise bullet points:\n\n',
+        humanize: 'Rewrite and polish this text to sound natural, professional, and clear:\n\n',
+        strip_comments: 'Clean this code and remove all comments without changing logic:\n\n'
       };
 
       if (!cur) {
@@ -730,77 +1093,129 @@ function initAI() {
     });
   });
 
-  // Load Latest Clipboard
+  // Load Latest Clipboard (with fallback to saved clipboard history)
   $('aiLoadClipBtn')?.addEventListener('click', async () => {
+    let text = '';
     try {
-      const text = await navigator.clipboard.readText();
-      if (text && text.trim()) {
-        const promptTa = $('aiPrompt');
-        if (promptTa) {
-          promptTa.value = text.trim();
-          showToast('Loaded clipboard into AI prompt.', 'info');
-        }
-      } else {
-        showToast('Clipboard is empty.', 'warning');
-      }
+      text = await navigator.clipboard.readText();
     } catch {
-      showToast('Could not access clipboard.', 'error');
+      text = '';
+    }
+    if (!text || !text.trim()) {
+      const hist = await sendBG('getClipboardHistory', { filters: { limit: 1 } }).catch(() => null);
+      if (hist && hist.success && hist.items && hist.items.length > 0) {
+        text = hist.items[0].text || '';
+      }
+    }
+    if (text && text.trim()) {
+      const promptTa = $('aiPrompt');
+      if (promptTa) {
+        promptTa.value = text.trim();
+        showToast('Loaded clipboard into Gemini prompt.', 'info');
+      }
+    } else {
+      showToast('Clipboard is empty.', 'warning');
     }
   });
 
-  // Open Web Provider
+  // Open Gemini Web
   $('aiWebBtn')?.addEventListener('click', async () => {
-    await sendBG('openAIWeb', { provider: currentAIProvider });
+    await sendBG('openAIWeb', { provider: 'gemini' });
   });
 
-  // Run AI Generation
-  $('aiRunBtn')?.addEventListener('click', async () => {
-    const prompt = $('aiPrompt')?.value.trim();
+  async function runGeminiStudioPrompt(promptOverride = null) {
+    const prompt = (promptOverride !== null ? promptOverride : $('aiPrompt')?.value || '').trim();
     if (!prompt) {
-      showToast('Please enter a question or prompt for AI.', 'warning');
+      showToast('Please enter a question or prompt for Gemini.', 'warning');
       return;
     }
+    lastAIPrompt = prompt;
 
     const runBtn = $('aiRunBtn');
+    const retryBtn = $('aiRetryBtn');
     if (runBtn) {
       runBtn.disabled = true;
       runBtn.textContent = 'Generating…';
     }
+    if (retryBtn) retryBtn.disabled = true;
 
+    lastAIResponse = '';
     const wrap = $('aiResponseWrap');
     const content = $('aiResponseContent');
     const badge = $('aiProviderBadge');
+    const actions = $('aiResponseActions');
+    if (actions) actions.style.display = 'none';
     if (wrap) wrap.style.display = 'block';
-    if (content) content.textContent = `Connecting to ${currentAIProvider.toUpperCase()}…`;
+    if (badge) badge.textContent = 'GEMINI Connecting';
+    if (content) {
+      content.classList.remove('ai-response-content--error');
+      content.textContent = 'Connecting to Gemini AI…';
+    }
+
+    const language = $('aiLangSelect')?.value || 'auto';
+    const model = $('aiModelSelect')?.value || 'auto';
+    const style = $('aiStyleSelect')?.value || 'code-only';
 
     try {
-      const res = await sendBG('callAI', { provider: currentAIProvider, prompt });
-      if (res && res.success) {
+      const res = await sendBG('callAI', {
+        provider: 'gemini',
+        prompt,
+        language,
+        model,
+        style
+      });
+      if (res && res.success && res.reply) {
         lastAIResponse = res.reply;
-        if (badge) badge.textContent = `${currentAIProvider.toUpperCase()} Output`;
-        if (content) content.textContent = res.reply;
-        showToast('AI response generated!', 'success');
+        if (badge) {
+          badge.textContent = res.model ? `GEMINI · ${res.model}` : 'GEMINI Output';
+        }
+        if (content) {
+          content.classList.remove('ai-response-content--error');
+          content.textContent = res.reply;
+        }
+        if (actions) actions.style.display = 'flex';
+        if (retryBtn) retryBtn.style.display = 'inline-flex';
+        saveRecentGeminiOutput(prompt, res.reply, res.model || 'gemini');
+        showToast('Gemini response generated!', 'success');
       } else {
         const errMsg = res?.error || 'Generation failed.';
-        if (content) content.textContent = `Error: ${errMsg}`;
+        if (badge) badge.textContent = 'GEMINI Error';
+        if (content) {
+          content.classList.add('ai-response-content--error');
+          content.textContent = `Error: ${errMsg}`;
+        }
+        if (retryBtn) retryBtn.style.display = 'inline-flex';
+        if (errMsg.toLowerCase().includes('api key')) {
+          syncAndCheckGeminiKey();
+        }
         showToast(errMsg, 'error');
       }
     } catch (err) {
-      if (content) content.textContent = `Error: ${err.message}`;
+      if (badge) badge.textContent = 'GEMINI Error';
+      if (content) {
+        content.classList.add('ai-response-content--error');
+        content.textContent = `Error: ${err.message}`;
+      }
+      if (retryBtn) retryBtn.style.display = 'inline-flex';
       showToast(err.message, 'error');
     } finally {
       if (runBtn) {
         runBtn.disabled = false;
         runBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg> Generate';
       }
+      if (retryBtn) retryBtn.disabled = false;
     }
-  });
+  }
+
+  // Run & Retry AI Generation
+  $('aiRunBtn')?.addEventListener('click', () => runGeminiStudioPrompt());
+  $('aiRetryBtn')?.addEventListener('click', () => runGeminiStudioPrompt(lastAIPrompt || null));
 
   // AI Response Actions
   $('aiCopyBtn')?.addEventListener('click', async () => {
     if (!lastAIResponse) return;
     await copyToClipboard(cleanForTyping(lastAIResponse));
-    showToast('AI response copied!', 'success');
+    showToast('Gemini response copied!', 'success');
   });
 
   function cleanForTyping(text) {
@@ -816,6 +1231,15 @@ function initAI() {
     return cleaned.trim();
   }
 
+  $('aiSendToDashboardBtn')?.addEventListener('click', () => {
+    if (!lastAIResponse) return;
+    const cleanOutput = cleanForTyping(lastAIResponse);
+    setEasyInputText(cleanOutput);
+    toggleAiHub(false);
+    showToast('Loaded into Dashboard Auto-Typer!', 'success');
+    $('easyStartTypingBtn')?.focus();
+  });
+
   $('aiSendToTypingBtn')?.addEventListener('click', () => {
     if (!lastAIResponse) return;
     const cleanOutput = cleanForTyping(lastAIResponse);
@@ -826,14 +1250,14 @@ function initAI() {
         ta.value = cleanOutput;
         updateTypingCharCount();
       }
-      showToast('Loaded AI response into Typing Engine!', 'success');
+      showToast('Loaded Gemini response into Typing Engine!', 'success');
     }, 120);
   });
 
   $('aiSaveClipBtn')?.addEventListener('click', async () => {
     if (!lastAIResponse) return;
     const res = await sendBG('saveClipboardItem', {
-      item: { text: lastAIResponse, category: 'answer', label: `${currentAIProvider.toUpperCase()} AI Response` }
+      item: { text: lastAIResponse, category: 'answer', label: 'Gemini AI Response' }
     });
     if (res && res.success) {
       showToast('Saved to clipboard history!', 'success');
@@ -914,6 +1338,7 @@ function renderClipboard(items) {
       (item) => `
     <div class="clipboard-item" data-id="${escapeHtml(item.id)}">
       <div class="clipboard-item-header">
+        ${item.pinned ? '<span class="badge badge--pinned">Pinned</span>' : ''}
         <span class="badge badge--${escapeHtml(item.category)}">${escapeHtml(item.category)}</span>
         ${item.label ? `<span style="font-size:10px;color:var(--text-muted);font-weight:600;">${escapeHtml(item.label)}</span>` : ''}
         <span style="margin-left:auto;font-size:10px;color:var(--text-muted);">${item.wordCount || 0} words</span>
@@ -926,7 +1351,9 @@ function renderClipboard(items) {
       </div>
       <div class="clipboard-item-actions">
         <button class="clip-btn clip-btn--primary" data-action="copy" data-id="${escapeHtml(item.id)}">Copy</button>
+        <button class="clip-btn" data-action="ask-gemini" data-id="${escapeHtml(item.id)}">Ask Gemini</button>
         <button class="clip-btn" data-action="send-typing" data-id="${escapeHtml(item.id)}">&#8594; Typing</button>
+        <button class="clip-btn ${item.pinned ? 'clip-btn--pinned' : ''}" data-action="pin" data-id="${escapeHtml(item.id)}">${item.pinned ? 'Unpin' : 'Pin'}</button>
         <button class="clip-btn" data-action="edit" data-id="${escapeHtml(item.id)}">Edit</button>
         <button class="clip-btn clip-btn--danger" data-action="delete" data-id="${escapeHtml(item.id)}">Delete</button>
       </div>
@@ -947,6 +1374,18 @@ async function handleClipboardAction(e) {
   if (action === 'copy') {
     await copyToClipboard(item.text);
     showToast('Copied to clipboard!', 'success');
+  } else if (action === 'ask-gemini') {
+    openGeminiStudioWithPrompt(item.text, true);
+  } else if (action === 'pin') {
+    const res = await sendBG('updateClipboardItem', {
+      id,
+      updates: { pinned: !item.pinned }
+    });
+    if (res && res.success) {
+      showToast(!item.pinned ? 'Clip pinned to top!' : 'Clip unpinned.', 'info');
+      loadClipboard();
+      loadDashboard();
+    }
   } else if (action === 'send-typing') {
     navigateTo('typing');
     setTimeout(() => {
@@ -1406,7 +1845,7 @@ function renderScanResults(data) {
         .map(
           (h) => `
         <div class="result-item">
-          <span style="flex:1;"><strong style="color:var(--accent);">H${h.level}</strong> ${escapeHtml(h.text)}</span>
+          <span style="flex:1;"><strong style="color:var(--primary);">H${h.level}</strong> ${escapeHtml(h.text)}</span>
           <button class="result-copy" data-text="${escapeHtml(h.text)}">Copy</button>
         </div>`
         )
@@ -1568,6 +2007,7 @@ function renderQuestionCard(q) {
       ${optionsHtml}
       <div class="question-actions">
         <button class="clip-btn clip-btn--primary" data-q-action="copy" data-num="${q.number}">Copy</button>
+        <button class="clip-btn" data-q-action="ask-gemini" data-num="${q.number}">Ask Gemini</button>
         <button class="clip-btn" data-q-action="save" data-num="${q.number}">Save</button>
         <button class="clip-btn" data-q-action="type" data-num="${q.number}">&#8594; Typing</button>
         ${q.id ? `<button class="clip-btn clip-btn--danger" data-q-action="delete" data-id="${escapeHtml(q.id)}">Delete</button>` : ''}
@@ -1592,6 +2032,8 @@ function attachQuestionCardEvents(container) {
       if (action === 'copy') {
         await copyToClipboard(formattedText);
         showToast('Question copied!', 'success');
+      } else if (action === 'ask-gemini') {
+        openGeminiStudioWithPrompt(formattedText, true);
       } else if (action === 'save') {
         const res = await sendBG('saveClipboardItem', {
           item: { text: formattedText, category: 'question', savedFrom: 'question_extractor' }
@@ -1837,12 +2279,16 @@ function loadTypingDefaults() {
     );
     if (modeRadio) modeRadio.checked = true;
 
-    if ($('typingSpeedSlider')) $('typingSpeedSlider').value = s.typingSpeed || 60;
-    if ($('typingSpeedValue')) $('typingSpeedValue').textContent = s.typingSpeed || 60;
+    const speed = s.typingSpeed || 60;
+    const mode = s.typingMode || 'character';
+    if ($('typingSpeedSlider')) $('typingSpeedSlider').value = speed;
+    if ($('typingSpeedValue')) $('typingSpeedValue').textContent = speed;
+    if ($('speedTag')) $('speedTag').textContent = mode === 'instant' ? 'Instant (0 ms)' : `${speed} WPM`;
     if ($('minDelay')) $('minDelay').value = s.minDelay !== undefined ? s.minDelay : 30;
     if ($('maxDelay')) $('maxDelay').value = s.maxDelay !== undefined ? s.maxDelay : 120;
     if ($('fixedSpeed')) $('fixedSpeed').checked = s.fixedSpeed === true;
     if ($('pauseDuration')) $('pauseDuration').value = s.pauseDuration || 500;
+    updateTypingCharCount();
   });
 }
 
@@ -2016,28 +2462,36 @@ async function startTyping() {
   $('resumeTypingBtn').disabled = true;
   $('restartTypingBtn').disabled = true;
 
+  let completed = false;
   try {
-    await sendContent(tabResult.tab.id, { action: 'startTyping', config });
+    const res = await sendContent(tabResult.tab.id, { action: 'startTyping', config });
+    if (res && res.success) {
+      completed = !!res.completed;
+    } else {
+      showToast(res?.error || 'Could not start typing.', 'error');
+    }
   } catch (err) {
     showToast(`Typing error: ${err.message}`, 'error');
   }
 
   // Record typing session in history
-  await sendBG('saveTypingSession', {
-    session: {
-      textLength: text.length,
-      mode: config.mode,
-      speed: config.speed,
-      completed: !typingState.active
-    }
-  });
+  if (completed) {
+    await sendBG('saveTypingSession', {
+      session: {
+        textLength: text.length,
+        mode: config.mode,
+        speed: config.speed,
+        completed: true
+      }
+    });
+  }
 
   typingState.active = false;
   if ($('pauseTypingBtn')) $('pauseTypingBtn').disabled = true;
   if ($('stopTypingBtn')) $('stopTypingBtn').disabled = true;
   if ($('resumeTypingBtn')) $('resumeTypingBtn').disabled = true;
   if ($('restartTypingBtn')) $('restartTypingBtn').disabled = false;
-  if ($('typingStatusBadge')) $('typingStatusBadge').textContent = 'Completed';
+  if ($('typingStatusBadge')) $('typingStatusBadge').textContent = completed ? 'Completed' : 'Stopped';
   loadDashboard();
 }
 
@@ -2383,7 +2837,8 @@ async function loadSettings() {
     const res = await sendBG('getSettings');
     if (res && res.success && res.settings) {
       const s = res.settings;
-      if ($('settingTheme')) $('settingTheme').value = s.theme || 'dark';
+      const activeTheme = document.documentElement.getAttribute('data-theme') || s.theme || 'dark';
+      if ($('settingTheme')) $('settingTheme').value = activeTheme;
       if ($('settingMaxItems')) $('settingMaxItems').value = s.maxClipboardItems || 200;
       if ($('settingAutoDetect')) $('settingAutoDetect').checked = s.autoDetectQuestions !== false;
       if ($('settingTypingSpeed')) $('settingTypingSpeed').value = s.typingSpeed || 60;
@@ -2391,10 +2846,11 @@ async function loadSettings() {
       if ($('settingPauseParagraph')) $('settingPauseParagraph').checked = s.pauseAfterParagraph !== false;
 
       if (s.apiKeys) {
-        if ($('keyChatGPT')) $('keyChatGPT').value = s.apiKeys.chatgpt || '';
-        if ($('keyClaude')) $('keyClaude').value = s.apiKeys.claude || '';
         if ($('keyGemini')) $('keyGemini').value = s.apiKeys.gemini || '';
       }
+      if ($('settingGeminiModel')) $('settingGeminiModel').value = s.geminiModel || 'auto';
+      if ($('settingAiLanguage')) $('settingAiLanguage').value = s.aiLanguage || 'auto';
+      if ($('settingAiStyle')) $('settingAiStyle').value = s.aiStyle || 'code-only';
     }
 
     const usage = await sendBG('getStorageUsage');
@@ -2411,23 +2867,80 @@ async function loadSettings() {
 }
 
 function initSettings() {
+  $('settingTheme')?.addEventListener('change', (e) => {
+    const next = e.target.value === 'light' ? 'light' : 'dark';
+    applyTheme(next);
+    sendBG('saveSettings', { settings: { theme: next } }).catch(() => {});
+  });
+
+  $('toggleGeminiKeyBtn')?.addEventListener('click', () => {
+    const inp = $('keyGemini');
+    const btn = $('toggleGeminiKeyBtn');
+    if (!inp || !btn) return;
+    const isHidden = inp.type === 'password';
+    inp.type = isHidden ? 'text' : 'password';
+    btn.textContent = isHidden ? 'Hide' : 'Show';
+  });
+
+  $('testGeminiKeyBtn')?.addEventListener('click', async () => {
+    const statusEl = $('geminiKeyTestStatus');
+    const btn = $('testGeminiKeyBtn');
+    const key = $('keyGemini')?.value.trim() || '';
+    if (btn) btn.disabled = true;
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.className = 'gemini-test-status';
+      statusEl.textContent = 'Testing Gemini API key...';
+    }
+    try {
+      const res = await sendBG('testGeminiKey', { apiKey: key });
+      if (res && res.success) {
+        if (statusEl) {
+          statusEl.className = 'gemini-test-status gemini-test-status--ok';
+          statusEl.textContent = `Key valid! ${res.modelCount} Gemini models available (Top: ${res.topModel}).`;
+        }
+        showToast('Gemini key verified!', 'success');
+      } else {
+        if (statusEl) {
+          statusEl.className = 'gemini-test-status gemini-test-status--err';
+          statusEl.textContent = `Error: ${res?.error || 'Invalid key'}`;
+        }
+        showToast(res?.error || 'Gemini key check failed.', 'error');
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.className = 'gemini-test-status gemini-test-status--err';
+        statusEl.textContent = `Error: ${err.message}`;
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
   $('saveSettingsBtn')?.addEventListener('click', async () => {
+    const maxItems = Math.min(1000, Math.max(10, parseInt($('settingMaxItems')?.value || 200, 10)));
+    const typingSpeed = Math.min(15000, Math.max(10, parseInt($('settingTypingSpeed')?.value || 60, 10)));
+    if ($('settingMaxItems')) $('settingMaxItems').value = maxItems;
+    if ($('settingTypingSpeed')) $('settingTypingSpeed').value = typingSpeed;
+
     const newSettings = {
       theme: $('settingTheme')?.value || 'dark',
-      maxClipboardItems: parseInt($('settingMaxItems')?.value || 200),
+      maxClipboardItems: maxItems,
       autoDetectQuestions: $('settingAutoDetect')?.checked === true,
-      typingSpeed: parseInt($('settingTypingSpeed')?.value || 60),
+      typingSpeed,
       typingMode: $('settingTypingMode')?.value || 'character',
       pauseAfterParagraph: $('settingPauseParagraph')?.checked === true,
+      geminiModel: $('settingGeminiModel')?.value || 'auto',
+      aiLanguage: $('settingAiLanguage')?.value || 'auto',
+      aiStyle: $('settingAiStyle')?.value || 'code-only',
       apiKeys: {
-        chatgpt: $('keyChatGPT')?.value.trim() || '',
-        claude: $('keyClaude')?.value.trim() || '',
         gemini: $('keyGemini')?.value.trim() || ''
       }
     };
 
     const res = await sendBG('saveSettings', { settings: newSettings });
     if (res && res.success) {
+      themeToggledByUser = true;
       applyTheme(newSettings.theme);
       showToast('Settings saved successfully!', 'success');
     } else {

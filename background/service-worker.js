@@ -24,14 +24,12 @@ const DEFAULT_SETTINGS = {
   autoDetectQuestions: true,
   showNotifications: true,
   apiKeys: {
-    chatgpt: '',
-    claude: '',
     gemini: ''
   },
   aiProvider: 'gemini',
-  chatgptModel: 'gpt-4o-mini',
-  claudeModel: 'claude-3-5-haiku-20241022',
-  geminiModel: 'gemini-2.5-flash'
+  geminiModel: 'auto',
+  aiLanguage: 'auto',
+  aiStyle: 'code-only'
 };
 
 const DEFAULT_STATS = {
@@ -205,12 +203,24 @@ async function handleMessage(message, sender) {
       return getStorageUsage();
     case 'generateAI':
     case 'callAI': {
-      const res = await handleAICall(message.provider, message.prompt, message.systemPrompt);
+      const res = await handleAICall(
+        message.provider || 'gemini',
+        message.prompt,
+        message.systemPrompt,
+        {
+          model: message.model,
+          language: message.language,
+          style: message.style,
+          task: message.task
+        }
+      );
       if (res && res.reply && !res.text) res.text = res.reply;
       return res;
     }
+    case 'testGeminiKey':
+      return testGeminiKey(message.apiKey);
     case 'openAIWeb':
-      return openAIWeb(message.provider, message.text);
+      return openAIWeb(message.provider || 'gemini', message.text);
     case 'toggleHUDInTab': {
       const tabId = sender.tab ? sender.tab.id : null;
       if (tabId) {
@@ -261,9 +271,11 @@ async function handleMainWorldAction(message, sender) {
         // 1. Ace Editor (Skillrack, Examly, Mercer Mettl, HackerEarth, etc.)
         try {
           if (window.ace) {
-            const aceList = document.querySelectorAll('.ace_editor');
+            const aceList = Array.from(document.querySelectorAll('.ace_editor'));
             if (aceList.length > 0) {
-              aceList.forEach(el => {
+              const activeAce = aceList.find(el => el.contains(document.activeElement));
+              const targets = activeAce ? [activeAce] : aceList;
+              targets.forEach(el => {
                 try {
                   const ed = el.env?.editor || (window.ace.edit && window.ace.edit(el));
                   if (ed && typeof ed.setValue === 'function') {
@@ -278,12 +290,14 @@ async function handleMainWorldAction(message, sender) {
           }
         } catch(e) {}
 
-        // 2. CodeMirror
+        // 2. CodeMirror 5 & CodeMirror 6
         try {
           if (window.CodeMirror) {
-            const cmList = document.querySelectorAll('.CodeMirror');
+            const cmList = Array.from(document.querySelectorAll('.CodeMirror'));
             if (cmList.length > 0) {
-              cmList.forEach(el => {
+              const activeCm = cmList.find(el => el.contains(document.activeElement));
+              const targets = activeCm ? [activeCm] : cmList;
+              targets.forEach(el => {
                 try {
                   if (el.CodeMirror && typeof el.CodeMirror.setValue === 'function') {
                     el.CodeMirror.setValue(cleanCode);
@@ -292,6 +306,19 @@ async function handleMainWorldAction(message, sender) {
                 } catch(e) {}
               });
               if (injected) return true;
+            }
+          }
+        } catch(e) {}
+
+        try {
+          const cm6List = Array.from(document.querySelectorAll('.cm-editor .cm-content'));
+          for (const contentEl of cm6List) {
+            const view = contentEl.cmView?.view || contentEl.closest('.cm-editor')?.cmView?.view;
+            if (view && typeof view.dispatch === 'function' && view.state?.doc) {
+              view.dispatch({
+                changes: { from: 0, to: view.state.doc.length, insert: cleanCode }
+              });
+              return true;
             }
           }
         } catch(e) {}
@@ -475,7 +502,17 @@ async function getSettings() {
 
 async function saveSettings(settings) {
   const current = (await chrome.storage.local.get(STORAGE_KEYS.SETTINGS))[STORAGE_KEYS.SETTINGS] || DEFAULT_SETTINGS;
-  const merged = { ...current, ...settings };
+  const incoming = settings || {};
+  const merged = {
+    ...DEFAULT_SETTINGS,
+    ...current,
+    ...incoming,
+    apiKeys: {
+      ...DEFAULT_SETTINGS.apiKeys,
+      ...(current.apiKeys || {}),
+      ...(incoming.apiKeys || {})
+    }
+  };
   await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: merged });
   return { success: true, settings: merged };
 }
@@ -500,7 +537,10 @@ async function getClipboardHistory(filters = {}) {
   
   // Validate and recover from invalid records
   history = history.filter(item => item && item.id && item.text);
-  
+
+  // Keep pinned clips at the top while preserving order
+  history.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+
   if (filters.category && filters.category !== 'all') {
     history = history.filter(item => item.category === filters.category);
   }
@@ -835,28 +875,164 @@ function showNotification(message) {
   console.log('[SmartPaste Pro]', message);
 }
 
-// ─── AI Integrations: ChatGPT · Claude · Gemini ──────────────────────────────
+// ─── AI Integration: Google Gemini Studio Engine ──────────────────────────────
 function formatProfessionalOutput(text) {
   if (!text) return '';
   let cleaned = text.trim();
-  
+
   // If the output is enclosed in a markdown code fence, extract the code cleanly
   const codeBlockMatch = cleaned.match(/^```(?:[a-zA-Z0-9_#+-]+)?\s*([\s\S]*?)```$/);
   if (codeBlockMatch) {
     cleaned = codeBlockMatch[1].trim();
   }
-  
+
   // Remove markdown bold and italic formatting asterisks: **text** -> text, *text* -> text
   cleaned = cleaned.replace(/\*\*([^*]+)\*\*/g, '$1');
   cleaned = cleaned.replace(/\*([^*\n]+)\*/g, '$1');
-  
+
   // Remove markdown header hashes: ### Heading -> Heading
   cleaned = cleaned.replace(/^#{1,6}\s+/gm, '');
 
   return cleaned.trim();
 }
 
-async function handleAICall(provider, prompt, systemPrompt = '') {
+async function safeParseJson(response) {
+  const rawText = await response.text();
+  if (!rawText) return {};
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return { error: { message: rawText.slice(0, 300) } };
+  }
+}
+
+function isFatalAuthError(status, message = '') {
+  if (status === 401 || status === 403) return true;
+  if (status === 400) {
+    const lower = String(message).toLowerCase();
+    return lower.includes('api key') || lower.includes('api_key') || lower.includes('invalid key') || lower.includes('permission');
+  }
+  return false;
+}
+
+async function discoverGeminiModels(apiKey) {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+    if (!res.ok) return [];
+    const data = await safeParseJson(res);
+    const models = Array.isArray(data.models) ? data.models : [];
+    const eligible = models
+      .filter((m) => {
+        const name = (m.name || '').replace(/^models\//, '');
+        const methods = m.supportedGenerationMethods || [];
+        if (!methods.includes('generateContent')) return false;
+        if (!name.startsWith('gemini-')) return false;
+        return !/(embedding|imagen|veo|tts|robotics|computer-use|image-generation|live)/i.test(name);
+      })
+      .map((m) => m.name.replace(/^models\//, ''));
+
+    // Prefer fast, reliable Flash models first, then Pro models
+    eligible.sort((a, b) => {
+      const score = (n) => {
+        let s = 0;
+        if (n.includes('flash')) s += 20;
+        if (n.includes('lite')) s += 10;
+        if (n.includes('2.0')) s += 8;
+        if (n.includes('2.5')) s += 6;
+        if (n.includes('1.5')) s += 4;
+        if (n.includes('exp') || n.includes('preview')) s -= 5;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+    return eligible;
+  } catch {
+    return [];
+  }
+}
+
+async function testGeminiKey(overrideKey = '') {
+  const settingsResult = await getSettings();
+  const key = (overrideKey || settingsResult?.settings?.apiKeys?.gemini || '').trim();
+  if (!key) {
+    return { success: false, error: 'Enter a Gemini API key first.' };
+  }
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+    const data = await safeParseJson(res);
+    if (!res.ok) {
+      return {
+        success: false,
+        error: data?.error?.message || `Key check failed (HTTP ${res.status})`
+      };
+    }
+    const models = (Array.isArray(data.models) ? data.models : [])
+      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map((m) => (m.name || '').replace(/^models\//, ''))
+      .filter((n) => n.startsWith('gemini-'));
+    return {
+      success: true,
+      modelCount: models.length,
+      topModel: models[0] || 'gemini-2.5-flash'
+    };
+  } catch (err) {
+    return { success: false, error: err.message || 'Network error while testing Gemini key.' };
+  }
+}
+
+async function callGeminiModel(model, apiKey, fullPrompt) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: fullPrompt }] }]
+    })
+  });
+  const data = await safeParseJson(response);
+  const text = data?.candidates?.[0]?.content?.parts
+    ?.map((p) => p.text || '')
+    .join('')
+    .trim();
+
+  if (response.ok && text) {
+    return { ok: true, text };
+  }
+
+  const finishReason = data?.candidates?.[0]?.finishReason;
+  const apiMessage = data?.error?.message || (finishReason ? `Gemini stopped (${finishReason}).` : `Gemini error: HTTP ${response.status}`);
+  return { ok: false, status: response.status, message: apiMessage };
+}
+
+function buildGeminiSystemPrompt(settings, options = {}) {
+  const language = options.language && options.language !== 'auto'
+    ? options.language
+    : (settings.aiLanguage && settings.aiLanguage !== 'auto' ? settings.aiLanguage : '');
+  const style = options.style || settings.aiStyle || 'code-only';
+
+  const parts = [
+    'You are Gemini AI inside SmartPaste Pro, a precision coding assistant and problem solver for an auto-typer.'
+  ];
+
+  if (language) {
+    parts.push(`Target language/format: ${language}. When writing code, write strictly in ${language}.`);
+  }
+
+  if (style === 'code-only') {
+    parts.push('When solving code tasks, output ONLY clean, complete, executable code with NO comments, NO markdown fences, and NO conversational filler.');
+  } else if (style === 'clean-comments') {
+    parts.push('When solving code tasks, output clean executable code with brief, helpful inline comments and no conversational filler.');
+  } else if (style === 'concise') {
+    parts.push('Give the exact, direct answer or solution concisely with zero fluff or greetings.');
+  } else if (style === 'detailed') {
+    parts.push('Provide a clear, structured solution with brief explanation and clean final code.');
+  }
+
+  parts.push('Never use Markdown formatting asterisks (**bold** or *italic*) or Markdown headings (#).');
+  return parts.join(' ');
+}
+
+async function handleAICall(provider, prompt, systemPrompt = '', options = {}) {
   const settingsResult = await getSettings();
   const settings = settingsResult.settings || {};
   const apiKeys = settings.apiKeys || {};
@@ -865,135 +1041,95 @@ async function handleAICall(provider, prompt, systemPrompt = '') {
     return { success: false, error: 'Prompt cannot be empty.' };
   }
 
-  const defaultSystemPrompt = 
-    'You are a professional coding assistant and solution solver for an auto-typer. ' +
-    'Provide clean, production-ready, professional code or direct answers without conversational greetings (never say "Hi", "Hello", "Sure", etc.), ' +
-    'without conversational filler, disclaimers, or chit-chat, and without Markdown formatting asterisks (do not use **bold** or asterisks). ' +
-    'If code is requested, output clean, complete code directly ready to compile and run.';
-
-  const effectiveSystemPrompt = systemPrompt || defaultSystemPrompt;
-
-  // 1. OpenAI (ChatGPT)
-  if (provider === 'chatgpt') {
-    const key = apiKeys.chatgpt;
-    if (!key) {
-      return { 
-        success: false, 
-        error: 'OpenAI API key missing. Configure it in Extension Settings, or click "Open Web" to use ChatGPT directly.' 
-      };
-    }
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${key}`
-      },
-      body: JSON.stringify({
-        model: settings.chatgptModel || 'gpt-4o-mini',
-        messages: [
-          { role: 'system', content: effectiveSystemPrompt },
-          { role: 'user', content: prompt }
-        ],
-        temperature: 0.7
-      })
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error?.message || `OpenAI error: HTTP ${response.status}`);
-    }
-    const rawReply = data.choices?.[0]?.message?.content || '';
-    const reply = formatProfessionalOutput(rawReply);
-    return { success: true, reply, text: reply, provider: 'chatgpt' };
+  const key = (apiKeys.gemini || '').trim();
+  if (!key) {
+    return {
+      success: false,
+      error: 'Google Gemini API key missing. Paste your Gemini key in Step 2, Gemini Hub, or Settings.'
+    };
   }
 
-  // 2. Anthropic (Claude)
-  if (provider === 'claude') {
-    const key = apiKeys.claude;
-    if (!key) {
-      return { 
-        success: false, 
-        error: 'Anthropic Claude API key missing. Configure it in Extension Settings, or click "Open Web" to use Claude directly.' 
-      };
-    }
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify({
-        model: settings.claudeModel || 'claude-3-5-haiku-20241022',
-        max_tokens: 2000,
-        messages: [{ role: 'user', content: prompt }],
-        system: effectiveSystemPrompt
-      })
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error?.message || `Claude error: HTTP ${response.status}`);
-    }
-    const rawReply = data.content?.[0]?.text || '';
-    const reply = formatProfessionalOutput(rawReply);
-    return { success: true, reply, text: reply, provider: 'claude' };
-  }
+  const effectiveSystemPrompt = systemPrompt || buildGeminiSystemPrompt(settings, options);
+  const preferredModel = (options.model && options.model !== 'auto')
+    ? options.model
+    : (settings.geminiModel && settings.geminiModel !== 'auto' ? settings.geminiModel : '');
 
-  // 3. Google Gemini
-  if (provider === 'gemini') {
-    const key = apiKeys.gemini;
-    if (!key) {
-      return { 
-        success: false, 
-        error: 'Google Gemini API key missing. Paste your Gemini key in Step 2 or Settings.' 
-      };
-    }
-    const candidateModels = [
-      settings.geminiModel || 'gemini-2.5-flash',
-      'gemini-2.5-flash',
-      'gemini-flash-latest',
-      'gemini-2.5-pro',
-      'gemini-2.5-flash-lite'
-    ];
-    const fullPrompt = `${effectiveSystemPrompt}\n\nTask:\n${prompt}`;
-    let lastError = null;
+  const staticCandidates = [...new Set([
+    preferredModel,
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini-flash-latest',
+    'gemini-1.5-flash',
+    'gemini-1.5-flash-latest',
+    'gemini-2.5-pro',
+    'gemini-1.5-pro'
+  ].filter(Boolean))];
 
-    for (const model of candidateModels) {
+  const fullPrompt = `${effectiveSystemPrompt}\n\nTask:\n${prompt}`;
+  const tried = new Set();
+  let lastError = 'All Gemini model endpoints failed.';
+  let sawTransient = false;
+
+  const tryModels = async (models) => {
+    for (const model of models) {
+      if (tried.has(model)) continue;
+      tried.add(model);
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: fullPrompt }] }]
-          })
-        });
-        const data = await response.json();
-        if (response.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
-          const rawReply = data.candidates[0].content.parts[0].text;
-          const reply = formatProfessionalOutput(rawReply);
+        const attempt = await callGeminiModel(model, key, fullPrompt);
+        if (attempt.ok) {
+          const reply = formatProfessionalOutput(attempt.text);
           return { success: true, reply, text: reply, provider: 'gemini', model };
         }
-        if (response.status !== 404) {
-          throw new Error(data.error?.message || `Gemini error: HTTP ${response.status}`);
+        lastError = attempt.message || lastError;
+        if (isFatalAuthError(attempt.status, attempt.message)) {
+          return { success: false, error: attempt.message };
+        }
+        if (attempt.status === 503 || attempt.status === 429) {
+          sawTransient = true;
         }
       } catch (err) {
-        lastError = err;
+        lastError = err.message || lastError;
+        sawTransient = true;
       }
     }
-    throw lastError || new Error('All Gemini model endpoints failed.');
+    return null;
+  };
+
+  const primaryRes = await tryModels(staticCandidates);
+  if (primaryRes) return primaryRes;
+
+  // Discover available models dynamically for this API key if static models all failed
+  const discovered = await discoverGeminiModels(key);
+  if (discovered.length > 0) {
+    const discoveredRes = await tryModels(discovered);
+    if (discoveredRes) return discoveredRes;
   }
 
-  return { success: false, error: `Unsupported AI provider: ${provider}` };
+  // One quick retry after short backoff if models hit transient high demand (503/429)
+  if (sawTransient) {
+    await new Promise((r) => setTimeout(r, 700));
+    const retryList = [preferredModel, 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].filter(Boolean);
+    for (const model of [...new Set(retryList)]) {
+      try {
+        const attempt = await callGeminiModel(model, key, fullPrompt);
+        if (attempt.ok) {
+          const reply = formatProfessionalOutput(attempt.text);
+          return { success: true, reply, text: reply, provider: 'gemini', model };
+        }
+        lastError = attempt.message || lastError;
+      } catch (err) {
+        lastError = err.message || lastError;
+      }
+    }
+  }
+
+  return { success: false, error: lastError };
 }
 
-async function openAIWeb(provider, text = '') {
-  let url = 'https://chatgpt.com/';
-  if (provider === 'claude') {
-    url = 'https://claude.ai/new';
-  } else if (provider === 'gemini') {
-    url = 'https://gemini.google.com/app';
-  }
+async function openAIWeb(provider = 'gemini', text = '') {
+  const url = 'https://gemini.google.com/app';
   const tab = await chrome.tabs.create({ url });
   return { success: true, tabId: tab.id };
 }
