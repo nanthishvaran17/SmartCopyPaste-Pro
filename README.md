@@ -1,58 +1,74 @@
 <p align="center">
-  <img src="docs/images/hero-banner.jpg" alt="SmartPaste Pro v2.0.0 — Gemini 2.5 AI Solver, Stealth HUD & 15,000 WPM Auto-Typer" width="720" />
+  <img src="docs/images/hero-banner.jpg" alt="SmartPaste Pro v2.0.0" width="620" />
 </p>
 
 <h1 align="center">SmartCopyPaste Pro</h1>
 
 <p align="center">
-  <strong>Gemini 2.5 AI Coding & Exam Solver · In-Page Stealth HUD (<code>Alt+S</code>) · 15,000 WPM Auto-Typer · A4 PDF Reports</strong>
+  <strong>AI Coding & Exam Copilot for Chrome — Gemini 2.5 Solver, Stealth HUD (<code>Alt+S</code>), 15,000 WPM Typer & A4 PDF Reports</strong>
 </p>
 
 <p align="center">
-  <a href="manifest.json"><img src="https://img.shields.io/badge/Version-2.0.0-2563eb.svg?style=flat-square" alt="Version 2.0.0" /></a>
-  <a href="https://developer.chrome.com/docs/extensions/mv3/intro/"><img src="https://img.shields.io/badge/Manifest-V3-6366f1.svg?style=flat-square" alt="Manifest V3" /></a>
-  <a href="tests/test-suite.js"><img src="https://img.shields.io/badge/Tests-16%2F16%20Passed-10b981.svg?style=flat-square" alt="16/16 Tests Passed" /></a>
-  <a href="https://ai.google.dev/"><img src="https://img.shields.io/badge/AI-Gemini%202.5%20Flash%20%7C%20Pro-0ea5e9.svg?style=flat-square" alt="Gemini 2.5" /></a>
-  <a href="#privacy--security"><img src="https://img.shields.io/badge/Privacy-100%25%20Local-06b6d4.svg?style=flat-square" alt="100% Local" /></a>
-  <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><img src="https://img.shields.io/github/stars/nanthishvaran17/SmartCopyPaste-Pro?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+  <a href="manifest.json"><img src="https://img.shields.io/badge/v2.0.0-Manifest_V3-2563eb?style=for-the-badge" alt="Version 2.0.0" /></a>
+  <a href="tests/test-suite.js"><img src="https://img.shields.io/badge/Tests-16%2F16_Passing-10b981?style=for-the-badge" alt="16/16 Tests Passing" /></a>
+  <a href="https://ai.google.dev/"><img src="https://img.shields.io/badge/Gemini_2.5-Flash_%7C_Pro-0ea5e9?style=for-the-badge" alt="Gemini 2.5" /></a>
+  <a href="#privacy"><img src="https://img.shields.io/badge/Storage-100%25_Local-06b6d4?style=for-the-badge" alt="100% Local" /></a>
+  <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><img src="https://img.shields.io/github/stars/nanthishvaran17/SmartCopyPaste-Pro?style=for-the-badge&color=f59e0b" alt="GitHub Stars" /></a>
 </p>
 
 <p align="center">
-  <a href="#why-smartpaste-pro">Features</a> •
-  <a href="#stealth-shortcuts">Shortcuts</a> •
+  <a href="#highlights">Highlights</a> •
+  <a href="#shortcuts">Shortcuts</a> •
   <a href="#quick-start">Quick Start</a> •
-  <a href="#desktop--mobile">Desktop & Mobile</a> •
-  <a href="#verification">Tests</a>
+  <a href="#desktop--android">Desktop & Mobile</a> •
+  <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers"><strong>Star Repo</strong></a>
 </p>
-
----
-
-## Why SmartPaste Pro?
-
-Built for competitive programmers, developers, and students who want **sub-second problem capture**, **top-1% optimal code**, and **clean, zero-glitch typing** inside Monaco, CodeMirror, Ace, and standard web editors.
 
 <p align="center">
-  <img src="docs/images/features-showcase.jpg" alt="SmartPaste Pro Core Modules: Stealth HUD, Universal Auto-Typer, and A4 PDF Report" width="720" />
+  <sub><strong>Works seamlessly on:</strong> LeetCode • HackerRank • Codeforces • GeeksForGeeks • CodeChef • Monaco • CodeMirror • Ace</sub>
 </p>
-
-### Core Highlights
-
-- **In-Page Stealth HUD (`Alt+S`)** — Floating Shadow DOM overlay with platform-aware grabbers for **LeetCode**, **HackerRank**, **Codeforces**, **GeeksForGeeks**, and **CodeChef** plus automatic IDE toolbar language detection (`Java`, `Python3`, `C++`, `JS/TS`, `Go`, `Rust`).
-- **High-Accuracy Gemini 2.5 Engine** — Verification `thinkingBudget` (`512` for coding/MCQs/SQL/aptitude, `256` short queries, `2048` on `2.5-pro`), primitive-array first optimization ($O(N)$ / `int[128]`), live SSE streaming, automatic `429`/`503` failover, and cache-bypass **Retry**.
-- **Anti-Staircase Universal Typer (`60 – 15,000 WPM`)** — Temporarily disables Monaco `autoIndent` and auto-closing brackets during typing and restores them cleanly afterward. Supports `Char`, `Word`, `Line`, `Para`, and atomic `Instant` modes.
-- **Compact Studio UI & Theme Engine** — Slim left navigation rail (`Home`, `Clips`, `Typer`, `Scan`, `Quiz`, `Setup`), S/M/L compact window presets (`365×400`, `430×490`, `560×560`), Studio Dark & Light themes, custom in-app modals, and a built-in `v2.0.0` Feature Guide.
-- **Smart Clipboard, Scanner & A4 PDF Export** — Auto-categorizes snippets, rejects sensitive API tokens/passwords, extracts numbered & MCQ questions, and exports formatted multi-page A4 PDF 1.4 reports (`shared/pdf-export.js`) with redacted keys.
 
 ---
 
-## Stealth Shortcuts
+## Highlights
 
-| Control | Action |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>In-Page Stealth HUD (<code>Alt+S</code>)</h3>
+      <p>Floating Shadow DOM overlay with clean problem grabbers for <strong>LeetCode</strong>, <strong>HackerRank</strong>, <strong>Codeforces</strong>, <strong>GFG</strong>, and <strong>CodeChef</strong>, auto IDE language detection, <strong>Camo</strong> opacity, and <strong>Panic Hide</strong> (<code>Alt+H</code> / <code>Esc</code>).</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Gemini 2.5 Precision Engine</h3>
+      <p>Tuned verification <code>thinkingBudget</code> (<code>512</code> coding/MCQ/SQL, <code>2048</code> Pro), primitive-first <em>Beats-99%</em> optimization (<code>int[128]</code> over boxed maps), live SSE streaming, <code>429/503</code> failover, and cache-bypass <strong>Retry</strong>.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Anti-Staircase Typer (15k WPM)</h3>
+      <p>Safely disables Monaco <code>autoIndent</code> and auto-closing brackets during typing and restores them cleanly afterward. Supports <code>Char</code>, <code>Word</code>, <code>Line</code>, <code>Para</code>, and atomic <code>Instant</code> modes.</p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Studio UI &amp; A4 PDF Export</h3>
+      <p>Slim left-rail popup with <strong>S/M/L</strong> sizes (<code>365×400</code> to <code>560×560</code>), Dark/Light themes, custom modals, smart secret-filtered clipboard, and crisp single-border <strong>A4 PDF 1.4</strong> activity reports.</p>
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/features-showcase.jpg" alt="SmartPaste Pro Core Modules Showcase" width="620" />
+</p>
+
+---
+
+## Shortcuts
+
+| Key / Button | Action |
 | :--- | :--- |
-| **`Alt + S`** | Toggle in-page Stealth HUD overlay |
-| **`Alt + H` / `Esc`** | Instant Panic Hide / abort active typing |
-| **`Camo`** | Toggle translucent stealth opacity |
-| **`Pick Box`** | Lock onto any Monaco, CodeMirror, Ace, or textarea target |
+| **`Alt + S`** | Open or close the in-page Stealth HUD |
+| **`Alt + H` / `Esc`** | Instant Panic Hide and abort active typing |
+| **`Camo`** | Toggle translucent stealth visibility |
+| **`Pick Box`** | Lock onto any Monaco, CodeMirror, Ace, or input box |
 
 ---
 
@@ -62,38 +78,38 @@ Built for competitive programmers, developers, and students who want **sub-secon
 git clone https://github.com/nanthishvaran17/SmartCopyPaste-Pro.git
 ```
 
-1. Open `chrome://extensions/` in Chrome, Edge, Brave, or Arc and enable **Developer mode**.
-2. Click **Load unpacked** and select the `SmartCopyPaste-Pro` folder.
-3. Pin **SmartPaste Pro**, add your **Google Gemini API key** in Settings (or Step 2), and click **Test Key**.
-
-> **Tip:** After pulling updates, click **Reload** in `chrome://extensions/` and refresh open tabs (`F5`).
+1. Open `chrome://extensions/` in Chrome, Edge, Brave, or Arc and toggle **Developer mode**.
+2. Click **Load unpacked** and choose the `SmartCopyPaste-Pro` folder.
+3. Pin **SmartPaste Pro**, paste your **Google Gemini API key** in Settings, and click **Test Key**.
 
 ---
 
-## Desktop & Mobile
+## Desktop & Android
 
-- **Windows App:** Run [`SmartPastePro.exe`](SmartPastePro.exe) or [`Install-SmartPastePro.bat`](Install-SmartPastePro.bat) for native OS keystroke automation across VS Code, IntelliJ, and desktop apps.
+<details>
+<summary><strong>Native Windows App, Android APK &amp; Verification Details</strong></summary>
+
+<br />
+
+- **Windows Desktop App:** Run [`SmartPastePro.exe`](SmartPastePro.exe) or [`Install-SmartPastePro.bat`](Install-SmartPastePro.bat) for native OS keystroke emulation in VS Code, IntelliJ, and desktop editors.
 - **Android APK & PWA:** Install [`SmartPastePro.apk`](SmartPastePro.apk), open `mobile/` as a PWA, or load `SmartPastePro-Extension.zip` inside Kiwi Browser.
+- **Automated Test Suite:**
+  ```bash
+  node tests/test-suite.js
+  # Results: 16 / 16 tests passed.
+  ```
+  Verifies Manifest V3 structure, security secret filtering, question extraction, 15,000 WPM tokenization, zero-emoji UI checks, Gemini `503` failover, JS syntax, and A4 PDF 1.4 output.
+
+</details>
 
 ---
 
-## Verification
+## Privacy
 
-```bash
-node tests/test-suite.js
-# Results: 16 / 16 tests passed.
-```
-
-Covers Manifest V3 validation, security token rejection, question extraction, typing tokenization up to `15,000 WPM`, zero-emoji UI checks, Gemini `503` failover, script syntax validation, and A4 PDF 1.4 generation.
-
----
-
-## Privacy & Security
-
-All clipboard clips, scanned pages, questions, and preferences are stored **100% locally** inside `chrome.storage.local` with zero analytics or tracking. Passwords and tokens are filtered automatically, and API keys are masked in exported PDFs.
+100% local persistence inside `chrome.storage.local` — zero analytics, zero telemetry, automatic filtering of passwords/tokens from clipboard capture, and masked API keys in PDF exports.
 
 ---
 
 <p align="center">
-  <strong>MIT License</strong> · If SmartPaste Pro helps your workflow, consider giving it a <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers">Star on GitHub</a>!
+  <strong>MIT License</strong> · Built by <a href="https://github.com/nanthishvaran17">@nanthishvaran17</a> · <a href="https://github.com/nanthishvaran17/SmartCopyPaste-Pro/stargazers">Give it a Star on GitHub</a>
 </p>
