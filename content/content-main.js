@@ -21,6 +21,23 @@ const state = {
 
 // ─── Message Listener ─────────────────────────────────────────────────────────
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // Never let empty about:blank or hidden sub-frames hijack page-level messages
+  const isSubFrame = window !== window.top;
+  if (isSubFrame) {
+    if (window.location.href === 'about:blank' || !document.body || document.body.children.length === 0) {
+      return false;
+    }
+    if (['scanPage', 'extractQuestions', 'toggleHUD'].includes(message?.action)) {
+      return false;
+    }
+    if (message?.action === 'getTypingStatus' && !state.typingActive) {
+      return false;
+    }
+    if (message?.action === 'getSelectedText' && !window.getSelection().toString().trim()) {
+      return false;
+    }
+  }
+
   handleContentMessage(message).then(sendResponse).catch(err => {
     sendResponse({ success: false, error: err.message });
   });

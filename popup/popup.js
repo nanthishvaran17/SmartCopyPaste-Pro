@@ -39,19 +39,26 @@ function sendBG(action, data = {}) {
   return chrome.runtime.sendMessage({ action, ...data });
 }
 
-async function sendContent(tabId, payload) {
+const TOP_FRAME_ACTIONS = new Set(['scanPage', 'extractQuestions', 'ping', 'getSelectedText', 'toggleHUD']);
+
+async function sendContent(tabId, payload, options = undefined) {
+  const sendOpts = options || (TOP_FRAME_ACTIONS.has(payload?.action) ? { frameId: 0 } : undefined);
   try {
-    return await chrome.tabs.sendMessage(tabId, payload);
+    return sendOpts
+      ? await chrome.tabs.sendMessage(tabId, payload, sendOpts)
+      : await chrome.tabs.sendMessage(tabId, payload);
   } catch (err) {
     const errMsg = (err && err.message) ? err.message : String(err);
     if (errMsg.includes('Receiving end does not exist') || errMsg.includes('Could not establish connection')) {
       try {
         await chrome.scripting.executeScript({
-          target: { tabId, allFrames: true },
+          target: sendOpts?.frameId === 0 ? { tabId, frameIds: [0] } : { tabId, allFrames: true },
           files: ['content/content-main.js']
         });
         await new Promise((resolve) => setTimeout(resolve, 90));
-        return await chrome.tabs.sendMessage(tabId, payload);
+        return sendOpts
+          ? await chrome.tabs.sendMessage(tabId, payload, sendOpts)
+          : await chrome.tabs.sendMessage(tabId, payload);
       } catch (injectErr) {
         const iMsg = (injectErr && injectErr.message) ? injectErr.message : '';
         if (iMsg.includes('chrome://') || iMsg.includes('Cannot access a chrome') || iMsg.includes('webstore')) {
@@ -1994,17 +2001,17 @@ async function scanPage() {
       throw new Error('Chrome extensions cannot scan internal browser pages.');
     }
 
-    // Ping content script; inject if not yet loaded
+    // Ping top frame; inject cleanly if not yet loaded
     let isReady = false;
     try {
-      const ping = await sendContent(tab.id, { action: 'ping' });
+      const ping = await sendContent(tab.id, { action: 'ping' }, { frameId: 0 });
       isReady = ping && ping.success;
     } catch { }
 
     if (!isReady) {
       try {
         await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
+          target: { tabId: tab.id, frameIds: [0] },
           files: ['content/content-main.js']
         });
         await new Promise((r) => setTimeout(r, 80));
@@ -2014,9 +2021,36 @@ async function scanPage() {
     }
 
     const tStart = performance.now();
-    const response = await sendContent(tab.id, { action: 'scanPage' });
-    if (!response || !response.success) {
+    const response = await sendContent(tab.id, { action: 'scanPage' }, { frameId: 0 });
+    if (!response || !response.success || !response.data) {
       throw new Error(response?.error || 'Page scan failed.');
+    }
+
+    // Also pull text from any cross-origin sub-frames (embedded quizzes/editors) cleanly in parallel
+    try {
+      const frameDrops = await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true },
+        func: () => {
+          if (window === window.top) return null;
+          if (window.location.href === 'about:blank' || !document.body) return null;
+          const t = (document.body.innerText || '').trim();
+          return t.length > 40 ? t : null;
+        }
+      });
+      const base = response.data.mainContent || '';
+      const extraTexts = (frameDrops || [])
+        .map((f) => f?.result)
+        .filter((t) => t && !base.includes(t.slice(0, 80)));
+      if (extraTexts.length > 0) {
+        response.data.mainContent = [base, ...extraTexts].filter(Boolean).join('\n\n').substring(0, 100000);
+        response.data.wordCount = response.data.mainContent.split(/\s+/).filter(Boolean).length;
+        response.data.charCount = response.data.mainContent.length;
+      }
+    } catch { /* ignore cross-frame restriction if any */ }
+
+    if (!response.data.title) response.data.title = tab.title || '';
+    if (!response.data.domain && tab.url) {
+      try { response.data.domain = new URL(tab.url).hostname; } catch { }
     }
 
     lastScanResult = response.data;
@@ -2384,10 +2418,10 @@ async function extractFromPage() {
     if (!isReady) {
       try {
         await chrome.scripting.executeScript({
-          target: { tabId: tab.id },
+          target: { tabId: tab.id, frameIds: [0] },
           files: ['content/content-main.js']
         });
-        await new Promise((r) => setTimeout(r, 350));
+        await new Promise((r) => setTimeout(r, 80));
       } catch (e) {
         throw new Error('Could not inject into page. Please reload the webpage.');
       }
