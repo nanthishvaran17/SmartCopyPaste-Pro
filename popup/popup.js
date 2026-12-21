@@ -252,7 +252,7 @@ function applyPopupSize(size) {
   if (sel && sel.value !== valid) sel.value = valid;
   const sizeBtn = $('headerSizeBtn');
   if (sizeBtn) {
-    sizeBtn.title = valid === 'wide' ? 'Switch to Mini Size (365px)' : 'Switch to Wide Size (560px)';
+    sizeBtn.title = valid === 'wide' ? 'Switch to Sleek Wide Size (530px)' : 'Switch to Expanded Size (660px)';
     sizeBtn.classList.toggle('active', valid === 'wide');
   }
 }
@@ -282,7 +282,7 @@ function initTheme() {
     const next = cur === 'wide' ? 'standard' : 'wide';
     applyPopupSize(next);
     sendBG('saveSettings', { settings: { popupSize: next } }).catch(() => {});
-    showToast(next === 'wide' ? 'Wide Mode (560 x 560)' : 'Mini Mode (365 x 400)', 'info', 1400);
+    showToast(next === 'wide' ? 'Expanded Mode (660 x 440)' : 'Sleek Wide Mode (530 x 320)', 'info', 1400);
   });
 
   const themeToggle = $('themeToggle');
@@ -363,7 +363,7 @@ async function loadDashboard() {
       }
     }
 
-    const clipResult = await sendBG('getClipboardHistory', { filters: { limit: 2 } });
+    const clipResult = await sendBG('getClipboardHistory', { filters: { limit: 1 } });
     const list = $('activityList');
     if (list) {
       if (clipResult && clipResult.success && clipResult.items && clipResult.items.length > 0) {
@@ -1293,7 +1293,7 @@ function initAI() {
     await sendBG('openAIWeb', { provider: 'gemini' });
   });
 
-  async function runGeminiStudioPrompt(promptOverride = null) {
+  async function runGeminiStudioPrompt(promptOverride = null, skipCache = false) {
     let prompt = (promptOverride !== null ? promptOverride : $('aiPrompt')?.value || '').trim();
     const chipPrefixOnly = /^(Solve this question step-by-step or provide the complete working code:|Find and fix all bugs in this code and output the clean working code:|Optimize this code for best time and space complexity and output the clean code:|Explain this code clearly, point out any edge cases, and show the clean improved version:|Select the exact correct MCQ option and give a 1-line explanation:|Summarize the following content into clear, concise bullet points:|Rewrite and polish this text to sound natural, professional, and clear:|Clean this code and remove all comments without changing logic:)$/i.test(prompt);
 
@@ -1348,7 +1348,8 @@ function initAI() {
           prompt,
           language,
           model,
-          style
+          style,
+          skipCache
         },
         (partialText, activeModel) => {
           lastAIResponse = partialText;
@@ -1405,7 +1406,7 @@ function initAI() {
 
   // Run & Retry AI Generation
   $('aiRunBtn')?.addEventListener('click', () => runGeminiStudioPrompt());
-  $('aiRetryBtn')?.addEventListener('click', () => runGeminiStudioPrompt(lastAIPrompt || null));
+  $('aiRetryBtn')?.addEventListener('click', () => runGeminiStudioPrompt(lastAIPrompt || null, true));
 
   // AI Response Actions
   $('aiCopyBtn')?.addEventListener('click', async () => {

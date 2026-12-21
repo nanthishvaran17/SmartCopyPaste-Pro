@@ -8,31 +8,66 @@
 </head>
 <body>
   <div class="app-container">
-    <!-- Header -->
-    <header class="app-header">
-      <div class="header-brand">
-        <div class="brand-icon">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <!-- Slim Left Navigation Rail -->
+    <aside class="app-sidebar">
+      <div class="brand-icon" title="SmartPaste Pro">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
+          <line x1="12" y1="11" x2="12" y2="17"/>
+          <line x1="9" y1="14" x2="15" y2="14"/>
+        </svg>
+      </div>
+
+      <nav class="app-nav" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-section="dashboard" title="Dashboard">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          </svg>
+          <span>Home</span>
+        </button>
+        <button class="nav-btn" data-section="clipboard" title="Smart Clipboard">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
             <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
-            <line x1="12" y1="11" x2="12" y2="17"/>
-            <line x1="9" y1="14" x2="15" y2="14"/>
           </svg>
-        </div>
-        <span class="brand-name">SmartPaste Pro</span>
-      </div>
-      <div class="header-right-actions">
-        <button class="ai-hub-header-btn" id="headerAIBtn" title="Gemini AI Studio">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-          </svg>
-          <span>Gemini AI</span>
+          <span>Clips</span>
         </button>
+        <button class="nav-btn" data-section="typing" title="Auto Typer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+          </svg>
+          <span>Typer</span>
+        </button>
+        <button class="nav-btn" data-section="scanner" title="Page Scanner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <span>Scan</span>
+        </button>
+        <button class="nav-btn" data-section="questions" title="Question Extractor">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+          </svg>
+          <span>Quiz</span>
+        </button>
+        <button class="nav-btn" data-section="settings" title="Settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span>Setup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
         <button class="theme-toggle" id="themeToggle" title="Toggle theme">
-          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
           </svg>
-          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none">
+          <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none">
             <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
             <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
             <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
@@ -40,60 +75,33 @@
           </svg>
         </button>
       </div>
-    </header>
+    </aside>
 
-    <!-- Navigation -->
-    <nav class="app-nav">
-      <button class="nav-btn active" data-section="dashboard">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-          <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
-        </svg>
-        <span>Dashboard</span>
-      </button>
-      <button class="nav-btn" data-section="clipboard">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
-          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"/>
-        </svg>
-        <span>Clipboard</span>
-      </button>
-      <button class="nav-btn" data-section="typing">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
-        </svg>
-        <span>Auto Typer</span>
-      </button>
-      <button class="nav-btn" data-section="scanner">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <span>Scanner</span>
-      </button>
-      <button class="nav-btn" data-section="questions">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"/>
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-        </svg>
-        <span>Questions</span>
-      </button>
-      <button class="nav-btn" data-section="settings">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-        <span>Settings</span>
-      </button>
-    </nav>
+    <!-- Right Workspace Shell -->
+    <div class="app-workspace">
+      <header class="app-header">
+        <div class="header-brand">
+          <span class="brand-name">SmartPaste Pro</span>
+          <span class="brand-pill">STUDIO</span>
+        </div>
+        <div class="header-right-actions">
+          <button class="ai-hub-header-btn" id="headerAIBtn" title="Open Gemini AI Studio">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+            <span>Gemini AI Studio</span>
+          </button>
+        </div>
+      </header>
 
-    <!-- Main Content -->
-    <main class="app-main">
+      <!-- Main Content -->
+      <main class="app-main">
 
       <!-- ─── DASHBOARD ─── -->
       <section class="section active" id="section-dashboard">
-        <!-- ─── 1-CLICK MAGIC WORKFLOW ─── -->
+        <!-- ─── 2-COLUMN SPLIT COMMAND DECK ─── -->
         <div class="easy-flow-card">
-          <!-- SOURCE EDITOR CARD -->
+          <!-- LEFT COLUMN: FULL-HEIGHT SOURCE EDITOR -->
           <div class="easy-step easy-step--editor-card">
             <div class="easy-step-top">
               <div class="easy-step-label">
@@ -104,7 +112,7 @@
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                   </svg>
-                  <span>Grab Page</span>
+                  <span>Grab</span>
                 </button>
                 <button type="button" class="btn-step-tool btn-step-tool--paste" id="easyPasteClipBtn" title="Paste text from clipboard">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -117,7 +125,7 @@
                 </button>
               </div>
             </div>
-            <textarea class="easy-flow-textarea" id="easyTextInput" spellcheck="false" placeholder="Paste code, answer, or text to auto-type..." rows="2"></textarea>
+            <textarea class="easy-flow-textarea" id="easyTextInput" spellcheck="false" placeholder="Paste code, answer, or text to auto-type..." rows="6"></textarea>
             <div class="editor-status-bar">
               <div class="easy-transform-bar">
                 <span class="editor-live-status" id="easyLiveStatus"><span class="status-dot status-dot--idle" id="easyStatusDot"></span> <span id="easyStatusText">Ready</span></span>
@@ -126,124 +134,142 @@
                 <button type="button" class="btn-transform-pill" id="easyNormalizeBtn" title="Normalize spaces, tabs, and line endings">Clean</button>
                 <button type="button" class="btn-transform-pill" id="easyUndoBtn" title="Restore previous text" style="display:none">Undo</button>
               </div>
-              <span class="editor-char-counter" id="easyCharCount">0 words · 0 chars</span>
+              <span class="editor-char-counter" id="easyCharCount">0w · 0c</span>
             </div>
           </div>
 
-          <!-- GEMINI AI SOLVER DRAWER -->
-          <div class="easy-step easy-step--collapsible" id="easyStepAI">
-            <div class="easy-step-top easy-step-toggle" id="easyAiToggleBtn" title="Click to show or hide Gemini AI Solver">
-              <div class="easy-step-label">
-                <svg class="easy-ai-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-                </svg>
-                <span class="easy-step-heading">Gemini AI Solver &amp; Fixer</span>
-              </div>
-              <div class="easy-step-right-tools">
-                <span class="easy-ai-status-pill" id="easyAiStatusPill">Expand</span>
-                <svg class="easy-chevron" id="easyAiChevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9"/>
-                </svg>
-              </div>
-            </div>
-            <div class="easy-ai-body" id="easyAiBody" style="display:none">
-              <div class="easy-ai-config-grid">
-                <select class="select-input select--compact" id="easyAiLang" title="Target programming language">
-                  <option value="auto">Lang: Auto</option>
-                  <option value="Java">Java</option>
-                  <option value="Python">Python</option>
-                  <option value="C++">C++</option>
-                  <option value="C">C</option>
-                  <option value="JavaScript">JavaScript</option>
-                  <option value="SQL">SQL</option>
-                  <option value="Plain Text">Plain Text</option>
-                </select>
-                <select class="select-input select--compact" id="easyAiModel" title="Gemini model preference">
-                  <option value="auto">Model: Auto</option>
-                  <option value="gemini-2.5-flash">2.5 Flash</option>
-                  <option value="gemini-2.5-flash-lite">2.5 Flash Lite</option>
-                  <option value="gemini-2.0-flash">2.0 Flash</option>
-                  <option value="gemini-2.5-pro">2.5 Pro</option>
-                </select>
-              </div>
-              <div class="easy-ai-actions">
-                <button type="button" class="btn-easy-ai" id="easyAiSolveBtn">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <!-- RIGHT COLUMN: AI + SPEED + LAUNCHER + LATEST CLIP -->
+          <div class="dashboard-right-col">
+            <!-- GEMINI AI SOLVER DRAWER -->
+            <div class="easy-step easy-step--collapsible" id="easyStepAI">
+              <div class="easy-step-top easy-step-toggle" id="easyAiToggleBtn" title="Click to show or hide Gemini AI Solver">
+                <div class="easy-step-label">
+                  <svg class="easy-ai-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
                   </svg>
-                  <span>Solve with Gemini</span>
-                </button>
-                <button type="button" class="btn-easy-ai-web" id="easyAiFixBtn" title="Fix bugs and optimize code in Step 1">
-                  <span>Fix Code</span>
-                </button>
-                <button type="button" class="btn-easy-ai-web" id="easyAiWebBtn" title="Open Gemini web app in new tab">
-                  <span>Open Web</span>
-                </button>
-              </div>
-              <div class="easy-ai-key-inline" id="easyAiKeyInline" style="display:none">
-                <input type="password" class="input input--sm" id="easyInlineKeyInput" placeholder="Paste Gemini API key (AIza...)">
-                <button type="button" class="btn btn--sm btn--primary" id="easySaveInlineKeyBtn">Save Key</button>
-              </div>
-              <div class="easy-ai-result-box" id="easyAiResultBox" style="display:none">
-                <div class="easy-ai-result-bar">
-                  <span class="badge badge--code" id="easyAiProviderTag">Gemini</span>
-                  <div class="header-actions">
-                    <button type="button" class="clip-btn clip-btn--primary" id="easyUseAiResultBtn">Use for Typing</button>
-                    <button type="button" class="clip-btn" id="easyCopyAiBtn">Copy</button>
-                    <button type="button" class="clip-btn" id="easySaveAiBtn">Save</button>
-                  </div>
+                  <span class="easy-step-heading">Gemini AI</span>
                 </div>
-                <div class="easy-ai-result-text" id="easyAiResultText"></div>
+                <div class="easy-step-right-tools">
+                  <span class="easy-ai-status-pill" id="easyAiStatusPill">Solve &amp; Fix</span>
+                  <svg class="easy-chevron" id="easyAiChevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="6 9 12 15 18 9"/>
+                  </svg>
+                </div>
+              </div>
+              <div class="easy-ai-body" id="easyAiBody" style="display:none">
+                <div class="easy-ai-config-grid">
+                  <select class="select-input select--compact" id="easyAiLang" title="Target programming language">
+                    <option value="auto">Lang: Auto</option>
+                    <option value="Java">Java</option>
+                    <option value="Python">Python</option>
+                    <option value="C++">C++</option>
+                    <option value="C">C</option>
+                    <option value="JavaScript">JavaScript</option>
+                    <option value="SQL">SQL</option>
+                    <option value="Plain Text">Plain Text</option>
+                  </select>
+                  <select class="select-input select--compact" id="easyAiModel" title="Gemini model preference">
+                    <option value="auto">Model: Auto</option>
+                    <option value="gemini-2.5-flash">2.5 Flash</option>
+                    <option value="gemini-2.5-flash-lite">2.5 Flash Lite</option>
+                    <option value="gemini-2.0-flash">2.0 Flash</option>
+                    <option value="gemini-2.5-pro">2.5 Pro</option>
+                  </select>
+                </div>
+                <div class="easy-ai-actions">
+                  <button type="button" class="btn-easy-ai" id="easyAiSolveBtn">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                    </svg>
+                    <span>Solve</span>
+                  </button>
+                  <button type="button" class="btn-easy-ai-web" id="easyAiFixBtn" title="Fix bugs and optimize code">
+                    <span>Fix</span>
+                  </button>
+                  <button type="button" class="btn-easy-ai-web" id="easyAiWebBtn" title="Open Gemini web app in new tab">
+                    <span>Web</span>
+                  </button>
+                </div>
+                <div class="easy-ai-key-inline" id="easyAiKeyInline" style="display:none">
+                  <input type="password" class="input input--sm" id="easyInlineKeyInput" placeholder="Gemini API key (AIza...)">
+                  <button type="button" class="btn btn--sm btn--primary" id="easySaveInlineKeyBtn">Save</button>
+                </div>
+                <div class="easy-ai-result-box" id="easyAiResultBox" style="display:none">
+                  <div class="easy-ai-result-bar">
+                    <span class="badge badge--code" id="easyAiProviderTag">Gemini</span>
+                    <div class="header-actions">
+                      <button type="button" class="clip-btn clip-btn--primary" id="easyUseAiResultBtn">Use</button>
+                      <button type="button" class="clip-btn" id="easyCopyAiBtn">Copy</button>
+                      <button type="button" class="clip-btn" id="easySaveAiBtn">Save</button>
+                    </div>
+                  </div>
+                  <div class="easy-ai-result-text" id="easyAiResultText"></div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- EXECUTION CARD -->
-          <div class="easy-step easy-step--final">
-            <div class="easy-step-top">
+            <!-- EXECUTION CARD -->
+            <div class="easy-step easy-step--final">
               <div class="easy-speed-grid">
                 <button type="button" class="easy-speed-btn" data-speed="instant" data-mode="instant">Instant</button>
                 <button type="button" class="easy-speed-btn active" data-speed="2500" data-mode="character">Ultra 2.5k</button>
                 <button type="button" class="easy-speed-btn" data-speed="800" data-mode="character">Fast 800</button>
                 <button type="button" class="easy-speed-btn" data-speed="300" data-mode="character">Human</button>
               </div>
-              <button type="button" class="btn-step-tool btn-step-tool--pick" id="easyPickTargetBtn" title="Click any input box or editor on the webpage to target it">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"/>
-                  <line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/>
-                  <line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>
-                </svg>
-                <span>Target</span>
-              </button>
-            </div>
-            <div class="easy-action-row">
-              <div class="easy-delay-pills" title="Countdown delay before typing starts">
-                <button type="button" class="easy-delay-btn active" data-delay="0">0s</button>
-                <button type="button" class="easy-delay-btn" data-delay="3">3s</button>
-                <button type="button" class="easy-delay-btn" data-delay="5">5s</button>
+              <div class="easy-meta-row">
+                <div class="easy-delay-pills" title="Countdown delay before typing starts">
+                  <button type="button" class="easy-delay-btn active" data-delay="0">0s</button>
+                  <button type="button" class="easy-delay-btn" data-delay="3">3s</button>
+                  <button type="button" class="easy-delay-btn" data-delay="5">5s</button>
+                </div>
+                <button type="button" class="btn-step-tool btn-step-tool--pick" id="easyPickTargetBtn" title="Click any input box or editor on the webpage to target it">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/>
+                    <line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>
+                  </svg>
+                  <span>Target</span>
+                </button>
               </div>
               <div class="easy-start-actions">
                 <button type="button" class="btn-easy-start" id="easyStartTypingBtn">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                     <polygon points="5 3 19 12 5 21 5 3"/>
                   </svg>
                   <span>Start Auto-Typing</span>
                 </button>
                 <button type="button" class="btn-easy-stop" id="easyStopTypingBtn" style="display:none">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <rect x="6" y="6" width="12" height="12" rx="2" ry="2"/>
                   </svg>
                   <span>Stop</span>
                 </button>
               </div>
-            </div>
-            <div class="easy-progress-bar-wrap" id="easyProgressWrap" style="display:none">
-              <div class="easy-progress-track">
-                <div class="easy-progress-bar" id="easyProgressBar"></div>
+              <div class="easy-progress-bar-wrap" id="easyProgressWrap" style="display:none">
+                <div class="easy-progress-track">
+                  <div class="easy-progress-bar" id="easyProgressBar"></div>
+                </div>
+                <div class="easy-progress-meta">
+                  <span id="easyProgressStatus">Typing in progress...</span>
+                  <span id="easyProgressPercent">0%</span>
+                </div>
               </div>
-              <div class="easy-progress-meta">
-                <span id="easyProgressStatus">Typing in progress...</span>
-                <span id="easyProgressPercent">0%</span>
+            </div>
+
+            <!-- 1-TAP LATEST CLIP -->
+            <div class="card recent-activity-card" id="recentActivity">
+              <div class="card-header recent-activity-header">
+                <div class="recent-title-group">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span>Latest Clip</span>
+                </div>
+                <span class="recent-hint">1-tap load</span>
+              </div>
+              <div class="activity-list" id="activityList">
+                <div class="empty-state">No clips yet.</div>
               </div>
             </div>
           </div>
@@ -431,22 +457,6 @@
           <div class="ai-history-wrap" id="aiHistoryWrap" style="display:none">
             <div class="ai-history-title">Recent Gemini Outputs</div>
             <div class="ai-history-list" id="aiHistoryList"></div>
-          </div>
-        </div>
-
-        <div class="card recent-activity-card" id="recentActivity">
-          <div class="card-header recent-activity-header">
-            <div class="recent-title-group">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-              </svg>
-              <span>Recent Clips</span>
-            </div>
-            <span class="recent-hint">1-tap to load &amp; type</span>
-          </div>
-          <div class="activity-list" id="activityList">
-            <div class="empty-state">No recent activity yet. Text you copy on any webpage will appear here for 1-click typing.</div>
           </div>
         </div>
       </section>
@@ -894,9 +904,9 @@
               <div class="setting-desc">Adjust extension window width and height</div>
             </div>
             <select class="select-input" id="settingPopupSize">
-              <option value="standard">Mini (365 x 400)</option>
-              <option value="medium">Medium (430 x 490)</option>
-              <option value="wide">Wide (560 x 560)</option>
+              <option value="standard">Sleek Wide (530 x 320)</option>
+              <option value="medium">Studio (590 x 380)</option>
+              <option value="wide">Expanded (660 x 440)</option>
             </select>
           </div>
         </div>
@@ -1059,6 +1069,7 @@
       </section>
 
     </main>
+    </div><!-- /.app-workspace -->
 
     <!-- Welcome / Feature Guide Modal (v2.0.0) -->
     <div class="modal-overlay" id="welcomeTourModal" style="display:none">
