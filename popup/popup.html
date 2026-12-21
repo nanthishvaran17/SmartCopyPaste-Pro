@@ -1094,6 +1094,37 @@
 
     </main>
 
+    <!-- Confirm Action Modal -->
+    <div class="modal-overlay" id="confirmModal" style="display:none">
+      <div class="modal modal--compact">
+        <div class="modal-header">
+          <h3 id="confirmModalTitle">Confirm Action</h3>
+          <button type="button" class="icon-btn icon-btn--xs" id="closeConfirmModal">&#x2715;</button>
+        </div>
+        <p class="modal-message" id="confirmModalMessage">Are you sure?</p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--secondary" id="cancelConfirmModal">Cancel</button>
+          <button type="button" class="btn btn--danger" id="acceptConfirmModal">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Clip Modal -->
+    <div class="modal-overlay" id="editClipModal" style="display:none">
+      <div class="modal">
+        <div class="modal-header">
+          <h3>Edit Clipboard Item</h3>
+          <button type="button" class="icon-btn icon-btn--xs" id="closeEditClipModal">&#x2715;</button>
+        </div>
+        <input type="text" class="input" id="editClipLabel" placeholder="Label (optional)">
+        <textarea class="textarea" id="editClipText" rows="6" placeholder="Content..."></textarea>
+        <div class="modal-actions">
+          <button type="button" class="btn btn--secondary" id="cancelEditClipModal">Cancel</button>
+          <button type="button" class="btn btn--primary" id="saveEditClipModal">Save Changes</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast notification -->
     <div class="toast" id="toast" style="display:none"></div>
   </div>

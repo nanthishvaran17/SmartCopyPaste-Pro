@@ -151,6 +151,50 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true; // Keep message channel open for async
 });
 
+// ─── Live Streaming Port for Sub-Second Gemini Responses ──────────────────────
+if (chrome.runtime.onConnect) {
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== 'gemini-stream') return;
+    let disconnected = false;
+    const activeControllers = new Set();
+
+    port.onDisconnect.addListener(() => {
+      disconnected = true;
+      for (const ctrl of activeControllers) {
+        try { ctrl.abort(); } catch {}
+      }
+      activeControllers.clear();
+    });
+
+    port.onMessage.addListener(async (msg) => {
+      if (!msg || msg.action !== 'streamAI') return;
+      const safePost = (payload) => {
+        if (disconnected) return;
+        try { port.postMessage(payload); } catch {}
+      };
+      try {
+        const res = await streamGeminiCall(
+          msg.prompt,
+          msg.systemPrompt || '',
+          {
+            model: msg.model,
+            language: msg.language,
+            style: msg.style,
+            task: msg.task
+          },
+          (partialText, model) => {
+            safePost({ type: 'chunk', text: partialText, model });
+          },
+          activeControllers
+        );
+        safePost({ type: 'done', ...res });
+      } catch (err) {
+        safePost({ type: 'done', success: false, error: err.message || 'Streaming failed.' });
+      }
+    });
+  });
+}
+
 async function handleMessage(message, sender) {
   const { action } = message;
 
@@ -984,15 +1028,80 @@ async function testGeminiKey(overrideKey = '') {
   }
 }
 
-async function callGeminiModel(model, apiKey, fullPrompt) {
+const aiResponseCache = new Map();
+
+function getCachedAI(cacheKey) {
+  if (!aiResponseCache.has(cacheKey)) return null;
+  const entry = aiResponseCache.get(cacheKey);
+  // Refresh LRU order
+  aiResponseCache.delete(cacheKey);
+  aiResponseCache.set(cacheKey, entry);
+  return entry;
+}
+
+function setCachedAI(cacheKey, value) {
+  if (aiResponseCache.size >= 30) {
+    const oldest = aiResponseCache.keys().next().value;
+    if (oldest !== undefined) aiResponseCache.delete(oldest);
+  }
+  aiResponseCache.set(cacheKey, value);
+}
+
+function buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThinkingConfig = true) {
+  const is25 = /^gemini-2\.5/i.test(model);
+  const isPro = /pro/i.test(model);
+  const generationConfig = {
+    temperature: 0.15,
+    topP: 0.9,
+    maxOutputTokens: 2048
+  };
+  if (allowThinkingConfig && is25) {
+    // Zero thinking budget on Flash gives sub-second responses; light budget on Pro keeps speed + reasoning
+    generationConfig.thinkingConfig = { thinkingBudget: isPro ? 512 : 0 };
+  }
+  return {
+    systemInstruction: { parts: [{ text: effectiveSystemPrompt }] },
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig
+  };
+}
+
+function isThinkingConfigError(status, message = '') {
+  if (status !== 400) return false;
+  const lower = String(message).toLowerCase();
+  return lower.includes('thinking') || lower.includes('budget') || lower.includes('systeminstruction');
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 8500, externalControllers = null) {
+  const controller = new AbortController();
+  if (externalControllers) externalControllers.add(controller);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    else options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (externalControllers) externalControllers.delete(controller);
+  }
+}
+
+async function callGeminiModel(model, apiKey, effectiveSystemPrompt, prompt, allowThinking = true, externalControllers = null, signal = null) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: fullPrompt }] }]
-    })
-  });
+  const body = buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThinking);
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal
+    },
+    8500,
+    externalControllers
+  );
   const data = await safeParseJson(response);
   const text = data?.candidates?.[0]?.content?.parts
     ?.map((p) => p.text || '')
@@ -1005,7 +1114,88 @@ async function callGeminiModel(model, apiKey, fullPrompt) {
 
   const finishReason = data?.candidates?.[0]?.finishReason;
   const apiMessage = data?.error?.message || (finishReason ? `Gemini stopped (${finishReason}).` : `Gemini error: HTTP ${response.status}`);
+  if (allowThinking && isThinkingConfigError(response.status, apiMessage)) {
+    return callGeminiModel(model, apiKey, effectiveSystemPrompt, prompt, false, externalControllers);
+  }
   return { ok: false, status: response.status, message: apiMessage };
+}
+
+async function callGeminiStreamModel(model, apiKey, effectiveSystemPrompt, prompt, onChunk, allowThinking = true, externalControllers = null, signal = null) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+  const body = buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThinking);
+  const controller = new AbortController();
+  if (externalControllers) externalControllers.add(controller);
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener('abort', () => controller.abort(), { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), 14000);
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+
+    if (!response.ok) {
+      const errData = await safeParseJson(response);
+      const apiMessage = errData?.error?.message || `Gemini error: HTTP ${response.status}`;
+      if (allowThinking && isThinkingConfigError(response.status, apiMessage)) {
+        clearTimeout(timer);
+        if (externalControllers) externalControllers.delete(controller);
+        return callGeminiStreamModel(model, apiKey, effectiveSystemPrompt, prompt, onChunk, false, externalControllers, signal);
+      }
+      return { ok: false, status: response.status, message: apiMessage };
+    }
+
+    if (!response.body || typeof response.body.getReader !== 'function') {
+      // Environment without ReadableStream: fallback to standard generateContent
+      return callGeminiModel(model, apiKey, effectiveSystemPrompt, prompt, allowThinking, externalControllers);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let fullText = '';
+    let notifiedFirst = false;
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const jsonStr = line.slice(5).trim();
+        if (!jsonStr || jsonStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const delta = parsed?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('') || '';
+          if (delta) {
+            fullText += delta;
+            if (onChunk) {
+              notifiedFirst = true;
+              onChunk(formatProfessionalOutput(fullText), model);
+            }
+          }
+        } catch {}
+      }
+    }
+
+    if (fullText.trim()) {
+      return { ok: true, text: fullText.trim(), streamed: notifiedFirst };
+    }
+    return { ok: false, status: 500, message: 'Empty stream response from Gemini.' };
+  } finally {
+    clearTimeout(timer);
+    if (externalControllers) externalControllers.delete(controller);
+  }
 }
 
 function buildGeminiSystemPrompt(settings, options = {}) {
@@ -1015,28 +1205,47 @@ function buildGeminiSystemPrompt(settings, options = {}) {
   const style = options.style || settings.aiStyle || 'code-only';
 
   const parts = [
-    'You are Gemini AI inside SmartPaste Pro, a precision coding assistant and problem solver for an auto-typer.'
+    'You are Gemini inside SmartPaste Pro. Return accurate, production-ready answers immediately.'
   ];
 
   if (language) {
-    parts.push(`Target language/format: ${language}. When writing code, write strictly in ${language}.`);
+    parts.push(`Write strictly in ${language}.`);
   }
 
   if (style === 'code-only') {
-    parts.push('When solving code tasks, output ONLY clean, complete, executable code with NO comments, NO markdown fences, and NO conversational filler.');
+    parts.push('Output ONLY complete, runnable code with no comments, no markdown fences, and no prose.');
   } else if (style === 'clean-comments') {
-    parts.push('When solving code tasks, output clean executable code with brief, helpful inline comments and no conversational filler.');
+    parts.push('Output clean runnable code with brief inline comments and no prose.');
   } else if (style === 'concise') {
-    parts.push('Give the exact, direct answer or solution concisely with zero fluff or greetings.');
+    parts.push('Give the exact, direct answer concisely with zero greetings or filler.');
   } else if (style === 'detailed') {
-    parts.push('Provide a clear, structured solution with brief explanation and clean final code.');
+    parts.push('Provide a clear, accurate solution with brief explanation and final code.');
   }
 
-  parts.push('Never use Markdown formatting asterisks (**bold** or *italic*) or Markdown headings (#).');
+  parts.push('Never use markdown asterisks (** or *) or # headings.');
   return parts.join(' ');
 }
 
-async function handleAICall(provider, prompt, systemPrompt = '', options = {}) {
+function getGeminiCandidateList(settings, options = {}) {
+  const preferredModel = (options.model && options.model !== 'auto')
+    ? options.model
+    : (settings.geminiModel && settings.geminiModel !== 'auto' ? settings.geminiModel : '');
+
+  return [...new Set([
+    preferredModel,
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini-flash-latest',
+    'gemini-1.5-flash',
+    'gemini-1.5-flash-latest',
+    'gemini-2.5-pro'
+  ].filter(Boolean))];
+}
+
+async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, onChunk = null, externalControllers = null) {
+  const startedAt = Date.now();
   const settingsResult = await getSettings();
   const settings = settingsResult.settings || {};
   const apiKeys = settings.apiKeys || {};
@@ -1054,37 +1263,140 @@ async function handleAICall(provider, prompt, systemPrompt = '', options = {}) {
   }
 
   const effectiveSystemPrompt = systemPrompt || buildGeminiSystemPrompt(settings, options);
-  const preferredModel = (options.model && options.model !== 'auto')
-    ? options.model
-    : (settings.geminiModel && settings.geminiModel !== 'auto' ? settings.geminiModel : '');
+  const effectiveLang = options.language || settings.aiLanguage || 'auto';
+  const effectiveStyle = options.style || settings.aiStyle || 'code-only';
+  const effectiveModelPref = options.model || settings.geminiModel || 'auto';
+  const cacheKey = `${effectiveModelPref}|${effectiveLang}|${effectiveStyle}|${effectiveSystemPrompt}|${prompt.trim()}`;
 
-  const staticCandidates = [...new Set([
-    preferredModel,
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
-    'gemini-flash-latest',
-    'gemini-1.5-flash',
-    'gemini-1.5-flash-latest',
-    'gemini-2.5-pro',
-    'gemini-1.5-pro'
-  ].filter(Boolean))];
+  const cached = getCachedAI(cacheKey);
+  if (cached) {
+    if (onChunk) onChunk(cached.reply, cached.model);
+    return { ...cached, cached: true, elapsedMs: Date.now() - startedAt };
+  }
 
-  const fullPrompt = `${effectiveSystemPrompt}\n\nTask:\n${prompt}`;
+  const staticCandidates = getGeminiCandidateList(settings, options);
   const tried = new Set();
   let lastError = 'All Gemini model endpoints failed.';
   let sawTransient = false;
 
+  const invokeModel = (model, signal = null, chunkCb = null) => {
+    tried.add(model);
+    if (chunkCb) {
+      return callGeminiStreamModel(model, key, effectiveSystemPrompt, prompt, chunkCb, true, externalControllers, signal);
+    }
+    return callGeminiModel(model, key, effectiveSystemPrompt, prompt, true, externalControllers, signal);
+  };
+
+  // Hedged Fast-Race on top 2 models: if primary takes >600ms to stream/respond, launch backup in parallel
+  if (staticCandidates.length >= 2) {
+    const firstModel = staticCandidates[0];
+    const secondModel = staticCandidates[1];
+    const winner = await new Promise((resolve) => {
+      let settled = false;
+      let pending = 2;
+      let hedgeTimer = null;
+      const ctrl1 = new AbortController();
+      const ctrl2 = new AbortController();
+      let secondStarted = false;
+      let claimedStreamModel = null;
+
+      const finishIfDone = () => {
+        if (!settled && pending <= 0) {
+          resolve(null);
+        }
+      };
+
+      const launch = (model, ownCtrl, otherCtrl) => {
+        const chunkRelay = onChunk
+          ? (partial, m) => {
+              if (settled) return;
+              if (!claimedStreamModel) {
+                claimedStreamModel = m;
+                if (hedgeTimer) { clearTimeout(hedgeTimer); hedgeTimer = null; }
+                try { otherCtrl.abort(); } catch {}
+              }
+              if (claimedStreamModel === m) {
+                onChunk(partial, m);
+              }
+            }
+          : null;
+
+        invokeModel(model, ownCtrl.signal, chunkRelay)
+          .then((attempt) => {
+            if (settled) return;
+            if (attempt && attempt.ok) {
+              settled = true;
+              if (hedgeTimer) { clearTimeout(hedgeTimer); hedgeTimer = null; }
+              try { otherCtrl.abort(); } catch {}
+              const reply = formatProfessionalOutput(attempt.text);
+              resolve({ success: true, reply, text: reply, provider: 'gemini', model });
+              return;
+            }
+            if (attempt) {
+              lastError = attempt.message || lastError;
+              if (isFatalAuthError(attempt.status, attempt.message)) {
+                settled = true;
+                if (hedgeTimer) { clearTimeout(hedgeTimer); hedgeTimer = null; }
+                try { otherCtrl.abort(); } catch {}
+                resolve({ success: false, error: attempt.message });
+                return;
+              }
+              if (attempt.status === 503 || attempt.status === 429) {
+                sawTransient = true;
+              }
+            }
+            // Start backup immediately if primary failed before hedge timer fired
+            if (model === firstModel && !secondStarted) {
+              secondStarted = true;
+              if (hedgeTimer) { clearTimeout(hedgeTimer); hedgeTimer = null; }
+              launch(secondModel, ctrl2, ctrl1);
+            }
+          })
+          .catch((err) => {
+            if (err && err.name !== 'AbortError') {
+              lastError = err.message || lastError;
+              sawTransient = true;
+            }
+            if (model === firstModel && !secondStarted && !settled) {
+              secondStarted = true;
+              if (hedgeTimer) { clearTimeout(hedgeTimer); hedgeTimer = null; }
+              launch(secondModel, ctrl2, ctrl1);
+            }
+          })
+          .finally(() => {
+            pending--;
+            finishIfDone();
+          });
+      };
+
+      launch(firstModel, ctrl1, ctrl2);
+      hedgeTimer = setTimeout(() => {
+        if (!settled && !secondStarted && !claimedStreamModel) {
+          secondStarted = true;
+          launch(secondModel, ctrl2, ctrl1);
+        }
+      }, 600);
+    });
+
+    if (winner) {
+      if (winner.success) {
+        winner.elapsedMs = Date.now() - startedAt;
+        setCachedAI(cacheKey, { success: true, reply: winner.reply, text: winner.reply, provider: 'gemini', model: winner.model });
+      }
+      return winner;
+    }
+  }
+
   const tryModels = async (models) => {
     for (const model of models) {
       if (tried.has(model)) continue;
-      tried.add(model);
       try {
-        const attempt = await callGeminiModel(model, key, fullPrompt);
+        const attempt = await invokeModel(model, null, onChunk);
         if (attempt.ok) {
           const reply = formatProfessionalOutput(attempt.text);
-          return { success: true, reply, text: reply, provider: 'gemini', model };
+          const result = { success: true, reply, text: reply, provider: 'gemini', model, elapsedMs: Date.now() - startedAt };
+          setCachedAI(cacheKey, { success: true, reply, text: reply, provider: 'gemini', model });
+          return result;
         }
         lastError = attempt.message || lastError;
         if (isFatalAuthError(attempt.status, attempt.message)) {
@@ -1111,16 +1423,19 @@ async function handleAICall(provider, prompt, systemPrompt = '', options = {}) {
     if (discoveredRes) return discoveredRes;
   }
 
-  // One quick retry after short backoff if models hit transient high demand (503/429)
+  // Quick retry after brief backoff if models hit transient high demand (503/429)
   if (sawTransient) {
-    await new Promise((r) => setTimeout(r, 700));
-    const retryList = [preferredModel, 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'].filter(Boolean);
-    for (const model of [...new Set(retryList)]) {
+    await new Promise((r) => setTimeout(r, 400));
+    const retryList = ['gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+    for (const model of retryList) {
       try {
-        const attempt = await callGeminiModel(model, key, fullPrompt);
+        const attempt = await callGeminiModel(model, key, effectiveSystemPrompt, prompt, true, externalControllers);
         if (attempt.ok) {
           const reply = formatProfessionalOutput(attempt.text);
-          return { success: true, reply, text: reply, provider: 'gemini', model };
+          const result = { success: true, reply, text: reply, provider: 'gemini', model, elapsedMs: Date.now() - startedAt };
+          setCachedAI(cacheKey, { success: true, reply, text: reply, provider: 'gemini', model });
+          if (onChunk) onChunk(reply, model);
+          return result;
         }
         lastError = attempt.message || lastError;
       } catch (err) {
@@ -1130,6 +1445,14 @@ async function handleAICall(provider, prompt, systemPrompt = '', options = {}) {
   }
 
   return { success: false, error: lastError };
+}
+
+async function handleAICall(provider, prompt, systemPrompt = '', options = {}) {
+  return runFastGeminiPipeline(prompt, systemPrompt, options, null, null);
+}
+
+async function streamGeminiCall(prompt, systemPrompt = '', options = {}, onChunk = null, externalControllers = null) {
+  return runFastGeminiPipeline(prompt, systemPrompt, options, onChunk, externalControllers);
 }
 
 async function openAIWeb(provider = 'gemini', text = '') {

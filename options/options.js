@@ -15,6 +15,42 @@ function showToast(msg, type = 'info') {
   }, 2600);
 }
 
+function showConfirmDialog({ title = 'Confirm', message = 'Are you sure?', confirmText = 'Confirm', danger = true } = {}) {
+  return new Promise((resolve) => {
+    const overlay = $('confirmModal');
+    const titleEl = $('confirmModalTitle');
+    const msgEl = $('confirmModalMessage');
+    const acceptBtn = $('acceptConfirmModal');
+    const cancelBtn = $('cancelConfirmModal');
+    if (!overlay || !acceptBtn) return resolve(false);
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    acceptBtn.textContent = confirmText;
+    acceptBtn.className = danger ? 'btn btn--danger' : 'btn btn--primary';
+    overlay.style.display = 'flex';
+
+    const finish = (result) => {
+      overlay.style.display = 'none';
+      acceptBtn.removeEventListener('click', onAccept);
+      cancelBtn?.removeEventListener('click', onCancel);
+      overlay.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+    const onAccept = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (e) => { if (e.target === overlay) finish(false); };
+    const onKey = (e) => { if (e.key === 'Escape') finish(false); };
+
+    acceptBtn.addEventListener('click', onAccept);
+    cancelBtn?.addEventListener('click', onCancel);
+    overlay.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey);
+    acceptBtn.focus();
+  });
+}
+
 function sendBG(action, data = {}) {
   return chrome.runtime.sendMessage({ action, ...data });
 }
@@ -118,7 +154,7 @@ $('importFile').addEventListener('change', async (e) => {
     const text = await file.text();
     const data = JSON.parse(text);
     if (!data.version) throw new Error('Unrecognized backup format.');
-    if (confirm('Import backup data? This will merge with your current storage records.')) {
+    if (await showConfirmDialog({ title: 'Restore Backup', message: 'Import backup data? This will merge with your current storage records.', confirmText: 'Restore', danger: false })) {
       const res = await sendBG('importData', { data });
       if (res && res.success) {
         showToast('Backup restored successfully!', 'success');
@@ -132,7 +168,7 @@ $('importFile').addEventListener('change', async (e) => {
 });
 
 $('clearBtn').addEventListener('click', async () => {
-  if (confirm('Erase all saved clipboard, scans, questions, and sessions? (Settings preserved)')) {
+  if (await showConfirmDialog({ title: 'Erase All Data', message: 'Erase all saved clipboard, scans, questions, and sessions? (Settings preserved)', confirmText: 'Erase Data' })) {
     await sendBG('clearAllData');
     showToast('All stored records cleared.', 'info');
     loadSettings();

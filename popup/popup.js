@@ -4,6 +4,37 @@
 const $ = (id) => document.getElementById(id);
 const $$ = (sel) => document.querySelectorAll(sel);
 
+function streamBG(data, onChunk) {
+  return new Promise((resolve) => {
+    try {
+      const port = chrome.runtime.connect({ name: 'gemini-stream' });
+      let settled = false;
+      port.onMessage.addListener((msg) => {
+        if (msg.type === 'chunk' && msg.text && onChunk) {
+          onChunk(msg.text, msg.model);
+        } else if (msg.type === 'done' && !settled) {
+          settled = true;
+          try { port.disconnect(); } catch {}
+          resolve(msg);
+        }
+      });
+      port.onDisconnect.addListener(() => {
+        if (!settled) {
+          settled = true;
+          sendBG('generateAI', data).then(resolve).catch((err) => {
+            resolve({ success: false, error: err?.message || 'Connection closed' });
+          });
+        }
+      });
+      port.postMessage({ action: 'streamAI', ...data });
+    } catch {
+      sendBG('generateAI', data).then(resolve).catch((err) => {
+        resolve({ success: false, error: err?.message || 'Background error' });
+      });
+    }
+  });
+}
+
 function sendBG(action, data = {}) {
   return chrome.runtime.sendMessage({ action, ...data });
 }
@@ -107,6 +138,89 @@ async function copyToClipboard(text) {
     document.body.removeChild(ta);
     return true;
   }
+}
+
+function showConfirmDialog({ title = 'Confirm', message = 'Are you sure?', confirmText = 'Confirm', danger = true } = {}) {
+  return new Promise((resolve) => {
+    const overlay = $('confirmModal');
+    const titleEl = $('confirmModalTitle');
+    const msgEl = $('confirmModalMessage');
+    const acceptBtn = $('acceptConfirmModal');
+    const cancelBtn = $('cancelConfirmModal');
+    const closeBtn = $('closeConfirmModal');
+    if (!overlay || !acceptBtn) return resolve(false);
+
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    acceptBtn.textContent = confirmText;
+    acceptBtn.className = danger ? 'btn btn--danger' : 'btn btn--primary';
+    overlay.style.display = 'flex';
+
+    const finish = (result) => {
+      overlay.style.display = 'none';
+      acceptBtn.removeEventListener('click', onAccept);
+      cancelBtn?.removeEventListener('click', onCancel);
+      closeBtn?.removeEventListener('click', onCancel);
+      overlay.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+    const onAccept = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = (e) => { if (e.target === overlay) finish(false); };
+    const onKey = (e) => { if (e.key === 'Escape') finish(false); };
+
+    acceptBtn.addEventListener('click', onAccept);
+    cancelBtn?.addEventListener('click', onCancel);
+    closeBtn?.addEventListener('click', onCancel);
+    overlay.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey);
+    acceptBtn.focus();
+  });
+}
+
+function showEditClipDialog(item) {
+  return new Promise((resolve) => {
+    const overlay = $('editClipModal');
+    const labelEl = $('editClipLabel');
+    const textEl = $('editClipText');
+    const saveBtn = $('saveEditClipModal');
+    const cancelBtn = $('cancelEditClipModal');
+    const closeBtn = $('closeEditClipModal');
+    if (!overlay || !textEl || !saveBtn) return resolve(null);
+
+    if (labelEl) labelEl.value = item.label || '';
+    textEl.value = item.text || '';
+    overlay.style.display = 'flex';
+
+    const finish = (result) => {
+      overlay.style.display = 'none';
+      saveBtn.removeEventListener('click', onSave);
+      cancelBtn?.removeEventListener('click', onCancel);
+      closeBtn?.removeEventListener('click', onCancel);
+      overlay.removeEventListener('click', onBackdrop);
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
+    const onSave = () => {
+      const updatedText = textEl.value.trim();
+      if (!updatedText) {
+        showToast('Content cannot be empty.', 'warning');
+        return;
+      }
+      finish({ text: updatedText, label: labelEl ? labelEl.value.trim() : '' });
+    };
+    const onCancel = () => finish(null);
+    const onBackdrop = (e) => { if (e.target === overlay) finish(null); };
+    const onKey = (e) => { if (e.key === 'Escape') finish(null); };
+
+    saveBtn.addEventListener('click', onSave);
+    cancelBtn?.addEventListener('click', onCancel);
+    closeBtn?.addEventListener('click', onCancel);
+    overlay.addEventListener('click', onBackdrop);
+    document.addEventListener('keydown', onKey);
+    setTimeout(() => textEl.focus(), 40);
+  });
 }
 
 // ─── Theme Management ─────────────────────────────────────────────────────────
@@ -609,19 +723,28 @@ function initEasyFlow() {
     const prompt = mode === 'fix'
       ? `Find and fix all bugs, edge cases, and syntax issues in this code, and return the clean working version:\n\n${text}`
       : `Solve this question or write the complete, clean, working code for the following:\n\n${text}`;
+    const t0 = Date.now();
 
     try {
-      const res = await sendBG('generateAI', {
-        provider: 'gemini',
-        prompt,
-        language,
-        model,
-        task: mode
-      });
+      const res = await streamBG(
+        {
+          provider: 'gemini',
+          prompt,
+          language,
+          model,
+          task: mode
+        },
+        (partialText, activeModel) => {
+          easyLastAIResponse = partialText;
+          if (tag) tag.textContent = activeModel ? `Gemini · ${activeModel}` : 'Gemini';
+          if (resultText) resultText.textContent = partialText;
+        }
+      );
 
       if (res && res.success && res.text) {
+        const sec = ((res.elapsedMs || (Date.now() - t0)) / 1000).toFixed(2);
         easyLastAIResponse = res.text;
-        if (tag) tag.textContent = res.model ? `Gemini · ${res.model}` : 'Gemini';
+        if (tag) tag.textContent = res.model ? `Gemini · ${res.model} · ${sec}s` : `Gemini · ${sec}s`;
         if (resultText) resultText.textContent = res.text;
         if (useBtn) useBtn.style.display = '';
         if (copyBtn) copyBtn.style.display = '';
@@ -629,7 +752,7 @@ function initEasyFlow() {
         if (typeof saveRecentGeminiOutput === 'function') {
           saveRecentGeminiOutput(text, res.text, res.model || 'gemini');
         }
-        showToast('Gemini solution ready!', 'success');
+        showToast(`Gemini solved in ${sec}s!`, 'success');
       } else {
         const errMsg = res?.error || 'Gemini generation failed. Check API key in Settings or click Open Web.';
         if (resultText) {
@@ -1155,19 +1278,31 @@ function initAI() {
     const language = $('aiLangSelect')?.value || 'auto';
     const model = $('aiModelSelect')?.value || 'auto';
     const style = $('aiStyleSelect')?.value || 'code-only';
+    const t0 = Date.now();
 
     try {
-      const res = await sendBG('callAI', {
-        provider: 'gemini',
-        prompt,
-        language,
-        model,
-        style
-      });
+      const res = await streamBG(
+        {
+          provider: 'gemini',
+          prompt,
+          language,
+          model,
+          style
+        },
+        (partialText, activeModel) => {
+          lastAIResponse = partialText;
+          if (badge) badge.textContent = activeModel ? `GEMINI · ${activeModel}` : 'GEMINI Streaming';
+          if (content) {
+            content.classList.remove('ai-response-content--error');
+            content.textContent = partialText;
+          }
+        }
+      );
       if (res && res.success && res.reply) {
+        const sec = ((res.elapsedMs || (Date.now() - t0)) / 1000).toFixed(2);
         lastAIResponse = res.reply;
         if (badge) {
-          badge.textContent = res.model ? `GEMINI · ${res.model}` : 'GEMINI Output';
+          badge.textContent = res.model ? `GEMINI · ${res.model} · ${sec}s` : `GEMINI · ${sec}s`;
         }
         if (content) {
           content.classList.remove('ai-response-content--error');
@@ -1176,7 +1311,7 @@ function initAI() {
         if (actions) actions.style.display = 'flex';
         if (retryBtn) retryBtn.style.display = 'inline-flex';
         saveRecentGeminiOutput(prompt, res.reply, res.model || 'gemini');
-        showToast('Gemini response generated!', 'success');
+        showToast(`Solved in ${sec}s!`, 'success');
       } else {
         const errMsg = res?.error || 'Generation failed.';
         if (badge) badge.textContent = 'GEMINI Error';
@@ -1397,14 +1532,15 @@ async function handleClipboardAction(e) {
       showToast('Loaded into Typing Engine!', 'success');
     }, 120);
   } else if (action === 'edit') {
-    const updated = prompt('Edit content:', item.text);
-    if (updated !== null && updated.trim()) {
+    const edited = await showEditClipDialog(item);
+    if (edited && edited.text) {
       const res = await sendBG('updateClipboardItem', {
         id,
         updates: {
-          text: updated.trim(),
-          charCount: updated.trim().length,
-          wordCount: updated.trim().split(/\s+/).filter(Boolean).length
+          text: edited.text,
+          label: edited.label,
+          charCount: edited.text.length,
+          wordCount: edited.text.split(/\s+/).filter(Boolean).length
         }
       });
       if (res && res.success) {
@@ -1413,7 +1549,7 @@ async function handleClipboardAction(e) {
       }
     }
   } else if (action === 'delete') {
-    if (confirm('Delete this item from history?')) {
+    if (await showConfirmDialog({ title: 'Delete Clip', message: 'Remove this saved item from clipboard history?', confirmText: 'Delete' })) {
       const res = await sendBG('deleteClipboardItem', { id });
       if (res && res.success) {
         showToast('Deleted.', 'info');
@@ -1435,7 +1571,7 @@ function initClipboard() {
   $('captureClipboardBtn')?.addEventListener('click', captureClipboard);
 
   $('clearClipboardBtn')?.addEventListener('click', async () => {
-    if (confirm('Are you sure you want to clear your entire clipboard history?')) {
+    if (await showConfirmDialog({ title: 'Clear Clipboard', message: 'Are you sure you want to clear your entire clipboard history?', confirmText: 'Clear All' })) {
       const res = await sendBG('clearClipboardHistory');
       if (res && res.success) {
         showToast('Clipboard history cleared.', 'info');
@@ -2761,7 +2897,7 @@ async function loadHistoryTab(tab) {
 
     list.querySelectorAll('[data-del-clip]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (confirm('Delete this item?')) {
+        if (await showConfirmDialog({ title: 'Delete Clip', message: 'Delete this item from history?', confirmText: 'Delete' })) {
           await sendBG('deleteClipboardItem', { id: btn.dataset.delClip });
           loadHistoryTab('clipboard-history');
           loadDashboard();
@@ -2799,7 +2935,7 @@ async function loadHistoryTab(tab) {
 
     list.querySelectorAll('[data-del-page]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        if (confirm('Delete this saved scan?')) {
+        if (await showConfirmDialog({ title: 'Delete Scan', message: 'Delete this saved page scan?', confirmText: 'Delete' })) {
           await sendBG('deleteScannedPage', { id: btn.dataset.delPage });
           loadHistoryTab('scanned-history');
           loadDashboard();
@@ -2867,7 +3003,7 @@ function initHistory() {
   });
 
   $('clearAllBtn')?.addEventListener('click', async () => {
-    if (confirm('Clear all history records? This action cannot be reversed.')) {
+    if (await showConfirmDialog({ title: 'Clear History', message: 'Clear all history records? This action cannot be reversed.', confirmText: 'Clear All' })) {
       await sendBG('clearAllData');
       showToast('All history cleared.', 'info');
       loadHistory();
@@ -3065,7 +3201,7 @@ function initSettings() {
       const content = await file.text();
       const parsed = JSON.parse(content);
       if (!parsed.version) throw new Error('Unrecognized backup format.');
-      if (confirm('Import data? This will merge with your existing clipboard and history records.')) {
+      if (await showConfirmDialog({ title: 'Import Backup', message: 'Import data? This will merge with your existing clipboard and history records.', confirmText: 'Import', danger: false })) {
         const res = await sendBG('importData', { data: parsed });
         if (res && res.success) {
           showToast('Data imported successfully!', 'success');
@@ -3080,7 +3216,7 @@ function initSettings() {
   });
 
   $('clearAllDataBtn')?.addEventListener('click', async () => {
-    if (confirm('Erase all saved clipboard, scans, questions, and sessions? (Settings preserved)')) {
+    if (await showConfirmDialog({ title: 'Erase All Data', message: 'Erase all saved clipboard, scans, questions, and sessions? (Settings preserved)', confirmText: 'Erase Data' })) {
       await sendBG('clearAllData');
       showToast('All data erased.', 'info');
       loadDashboard();

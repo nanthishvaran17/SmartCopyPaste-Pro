@@ -1747,30 +1747,30 @@ function createStealthHUD() {
   style.textContent = `
     * { box-sizing: border-box; margin: 0; padding: 0; }
     .hud-window {
-      width: min(380px, calc(100vw - 20px));
-      max-height: calc(100vh - 40px);
+      width: min(372px, calc(100vw - 20px));
+      max-height: calc(100vh - 36px);
       display: flex;
       flex-direction: column;
-      background: #0b0f19;
-      color: #e2e8f0;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: #11141b;
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.1);
       border-radius: 12px;
-      box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.4);
       font-size: 12px;
       overflow: hidden;
-      animation: hudFadeIn 0.15s ease-out;
+      animation: hudFadeIn 0.14s cubic-bezier(0.2, 0, 0, 1);
     }
     @keyframes hudFadeIn {
-      from { opacity: 0; transform: scale(0.97) translateY(-6px); }
+      from { opacity: 0; transform: scale(0.97) translateY(-4px); }
       to { opacity: 1; transform: scale(1) translateY(0); }
     }
     .hud-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 14px;
-      background: #111827;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 9px 12px;
+      background: #161a23;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
       cursor: grab;
       user-select: none;
     }
@@ -1781,140 +1781,204 @@ function createStealthHUD() {
       gap: 7px;
     }
     .hud-dot {
-      width: 8px;
-      height: 8px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
       background: #10b981;
-      box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.55);
     }
     .hud-title {
-      font-weight: 700;
+      font-weight: 600;
       font-size: 12px;
-      color: #f8fafc;
+      color: #f3f4f6;
       letter-spacing: -0.2px;
     }
     .hud-shortcut-badge {
       font-size: 9.5px;
-      padding: 2px 6px;
-      background: rgba(255, 255, 255, 0.07);
+      font-weight: 600;
+      padding: 1px 5px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.06);
       border-radius: 4px;
-      color: #94a3b8;
+      color: #8b95a5;
     }
     .hud-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
     .hud-btn-mini {
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #94a3b8;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #9ca3af;
       border-radius: 5px;
       padding: 3px 8px;
       font-size: 10px;
       cursor: pointer;
       font-weight: 600;
-      transition: all 0.12s;
+      transition: all 0.14s;
     }
     .hud-btn-mini:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #f1f5f9;
-      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.1);
+      color: #f3f4f6;
+    }
+    .hud-btn-mini.active {
+      background: rgba(37, 99, 235, 0.18);
+      border-color: rgba(59, 130, 246, 0.4);
+      color: #93c5fd;
     }
     .hud-btn-panic {
-      background: rgba(239, 68, 68, 0.15);
-      border-color: rgba(239, 68, 68, 0.35);
-      color: #f87171;
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.22);
+      background: rgba(239, 68, 68, 0.08);
     }
     .hud-btn-panic:hover {
-      background: #ef4444;
+      background: #dc2626;
       color: #ffffff;
-      border-color: #ef4444;
+      border-color: #dc2626;
     }
     .hud-body {
-      padding: 12px 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      max-height: calc(100vh - 120px);
+      gap: 8px;
+      max-height: calc(100vh - 100px);
       overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
     }
+    .hud-body::-webkit-scrollbar { width: 4px; }
+    .hud-body::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 4px; }
     .hud-row-top {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 6px;
+    }
+    .hud-select {
+      flex: 0 0 auto;
+      height: 29px;
+      background: #181c26;
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 7px;
+      padding: 0 22px 0 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 7px center;
+      transition: border-color 0.14s, background-color 0.14s;
+    }
+    .hud-select:hover {
+      background-color: #1f2430;
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+    .hud-select option {
+      background: #161a23;
+      color: #e5e7eb;
     }
     .hud-btn-secondary {
       flex: 1;
-      padding: 7px 10px;
-      background: #1e293b;
+      height: 29px;
+      padding: 0 10px;
+      background: #181c26;
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 6px;
-      color: #cbd5e1;
+      border-radius: 7px;
+      color: #d1d5db;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       text-align: center;
       white-space: nowrap;
-      transition: all 0.12s;
+      transition: all 0.14s;
     }
     .hud-btn-secondary:hover {
-      background: #334155;
+      background: #202634;
       color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.18);
     }
     .hud-btn-primary {
-      flex: 1.2;
-      padding: 7px 10px;
-      background: #2563eb;
-      border: 1px solid #1d4ed8;
-      border-radius: 6px;
+      flex: 1.25;
+      height: 29px;
+      padding: 0 10px;
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 7px;
       color: #ffffff;
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       text-align: center;
       white-space: nowrap;
-      transition: all 0.12s;
-      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+      transition: all 0.14s;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
     }
     .hud-btn-primary:hover {
-      background: #1d4ed8;
+      filter: brightness(1.07);
     }
     .hud-btn-primary:disabled, .hud-btn-secondary:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
+      opacity: 0.78;
+      color: rgba(255, 255, 255, 0.9);
+      cursor: wait;
     }
     .hud-textarea {
       width: 100%;
-      height: 70px;
-      background: #070a12;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 6px;
+      height: 76px;
+      background: #0b0e14;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 8px;
       padding: 8px 10px;
-      color: #f1f5f9;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      resize: vertical;
+      color: #f3f4f6;
+      font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
+      font-size: 11.5px;
+      line-height: 1.45;
+      resize: none;
       outline: none;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .hud-textarea::-webkit-scrollbar { width: 4px; }
+    .hud-textarea::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 4px; }
+    .hud-textarea::placeholder {
+      color: #6b7280;
     }
     .hud-textarea:focus {
       border-color: #3b82f6;
-      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
     }
     .hud-solution-box {
-      background: #070a12;
-      border: 1px solid rgba(16, 185, 129, 0.25);
-      border-radius: 6px;
+      background: #0b0e14;
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 8px;
       padding: 8px 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
       font-size: 11px;
-      color: #34d399;
-      max-height: 120px;
+      line-height: 1.45;
+      color: #6ee7b7;
+      max-height: 115px;
       overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-word;
       display: none;
+    }
+    .hud-toast {
+      display: none;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 500;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fcd34d;
+    }
+    .hud-toast--ok {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.28);
+      color: #6ee7b7;
     }
     .hud-target-row {
       display: flex;
@@ -1922,9 +1986,9 @@ function createStealthHUD() {
       justify-content: space-between;
       gap: 8px;
       padding: 6px 10px;
-      background: #070a12;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 6px;
+      background: #161a23;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
     }
     .hud-target-info {
       display: flex;
@@ -1934,127 +1998,129 @@ function createStealthHUD() {
       flex: 1;
     }
     .hud-target-dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
       background: #10b981;
-      box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+      box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
       flex-shrink: 0;
     }
     .hud-target-label {
-      font-size: 10px;
+      font-size: 10.5px;
       font-weight: 600;
-      color: #94a3b8;
+      color: #9ca3af;
       flex-shrink: 0;
     }
     .hud-target-name {
       font-size: 10.5px;
       font-weight: 600;
-      color: #34d399;
+      color: #6ee7b7;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
     }
     .hud-target-pick-btn {
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #93c5fd;
-      border-radius: 4px;
+      background: #1f2430;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #d1d5db;
+      border-radius: 5px;
       padding: 3px 8px;
-      font-size: 9.5px;
+      font-size: 10px;
       font-weight: 600;
       cursor: pointer;
       flex-shrink: 0;
-      transition: all 0.12s;
+      transition: all 0.14s;
     }
     .hud-target-pick-btn:hover {
       background: #2563eb;
       color: #ffffff;
       border-color: #3b82f6;
     }
-    .hud-modes-wrap, .hud-speeds-wrap {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex-wrap: wrap;
-    }
-    .hud-control-label {
-      font-size: 10px;
-      font-weight: 600;
-      color: #94a3b8;
-      margin-right: 2px;
-      min-width: 38px;
-    }
-    .hud-mode-pill {
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #94a3b8;
-      border-radius: 4px;
-      padding: 3px 6px;
-      font-size: 9.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.12s;
-    }
-    .hud-mode-pill:hover {
-      color: #ffffff;
-      background: #334155;
-    }
-    .hud-mode-pill.active {
-      background: #0ea5e9;
-      color: #ffffff;
-      border-color: #38bdf8;
-    }
-    .hud-speed-pill {
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #94a3b8;
-      border-radius: 4px;
-      padding: 3px 6px;
-      font-size: 9.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.12s;
-    }
-    .hud-speed-pill:hover {
-      color: #ffffff;
-      background: #334155;
-    }
-    .hud-speed-pill.active {
-      background: #2563eb;
-      color: #ffffff;
-      border-color: #3b82f6;
-    }
-    .hud-action-buttons {
+    .hud-control-row {
       display: flex;
       align-items: center;
       gap: 8px;
     }
-    .hud-btn-instant-paste {
-      background: #2563eb;
-      border-color: #1d4ed8;
-      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    .hud-control-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #8b95a5;
+      width: 40px;
+      flex-shrink: 0;
     }
-    .hud-btn-instant-paste:hover {
-      background: #1d4ed8;
+    .hud-modes-wrap, .hud-speeds-wrap {
+      display: grid;
+      flex: 1;
+      gap: 2px;
+      background: #0b0e14;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .hud-modes-wrap {
+      grid-template-columns: repeat(5, 1fr);
+    }
+    .hud-speeds-wrap {
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .hud-mode-pill, .hud-speed-pill {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #8b95a5;
+      border-radius: 5px;
+      padding: 4px 2px;
+      font-size: 9.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      transition: all 0.14s;
+    }
+    .hud-mode-pill:hover, .hud-speed-pill:hover {
+      color: #e5e7eb;
+    }
+    .hud-mode-pill.active, .hud-speed-pill.active {
+      background: #232938;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+    .hud-action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 7px;
+      margin-top: 2px;
     }
     .hud-type-btn {
       width: 100%;
-      padding: 9px 12px;
-      background: #10b981;
-      border: 1px solid #059669;
-      border-radius: 6px;
+      height: 34px;
+      padding: 0 10px;
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 8px;
       color: #ffffff;
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 11.5px;
+      font-weight: 600;
       cursor: pointer;
       text-align: center;
-      transition: all 0.12s;
-      box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+      transition: all 0.14s;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
     }
     .hud-type-btn:hover {
-      background: #059669;
+      filter: brightness(1.07);
+    }
+    .hud-btn-instant-paste {
+      background: #1b212e;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e5e7eb;
+      box-shadow: none;
+    }
+    .hud-btn-instant-paste:hover {
+      background: #242c3d;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.2);
+      filter: none;
     }
     .hud-type-btn:disabled {
       opacity: 0.5;
@@ -2065,8 +2131,8 @@ function createStealthHUD() {
       align-items: center;
       justify-content: space-between;
       font-size: 10px;
-      color: #64748b;
-      padding-top: 4px;
+      color: #6b7280;
+      padding-top: 5px;
       border-top: 1px solid rgba(255, 255, 255, 0.06);
     }
   `;
@@ -2082,13 +2148,13 @@ function createStealthHUD() {
       </div>
       <div class="hud-actions">
         <button type="button" class="hud-btn-mini" id="hudCamouflageBtn" title="Camouflage title to look like dev console">Camo</button>
-        <button type="button" class="hud-btn-mini hud-btn-panic" id="hudPanicBtn" title="Instant Panic Hide (Esc / Alt+H)">Hide (Esc)</button>
+        <button type="button" class="hud-btn-mini hud-btn-panic" id="hudPanicBtn" title="Instant Panic Hide (Esc / Alt+H)">Hide</button>
       </div>
     </div>
     <div class="hud-body">
       <div class="hud-row-top">
         <button type="button" class="hud-btn-secondary" id="hudGrabBtn">Grab Question</button>
-        <select id="hudLangSelect" title="Target language" style="flex:0 0 auto;height:29px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(148,163,184,0.3);border-radius:6px;padding:0 6px;font-size:11px;font-weight:600;cursor:pointer;">
+        <select id="hudLangSelect" class="hud-select" title="Target language">
           <option value="auto">Auto</option>
           <option value="Java">Java</option>
           <option value="Python">Python</option>
@@ -2098,40 +2164,45 @@ function createStealthHUD() {
         </select>
         <button type="button" class="hud-btn-primary" id="hudSolveBtn">Solve with Gemini</button>
       </div>
-      <textarea class="hud-textarea" id="hudPromptInput" placeholder="Paste or grab question from the exam page..."></textarea>
+      <textarea class="hud-textarea" id="hudPromptInput" placeholder="Paste or grab question from the page..."></textarea>
       <div class="hud-solution-box" id="hudSolutionBox"></div>
+      <div class="hud-toast" id="hudToast"></div>
       <div class="hud-target-row">
         <div class="hud-target-info">
           <div class="hud-target-dot" id="hudTargetDot"></div>
           <span class="hud-target-label">Target:</span>
           <span class="hud-target-name" id="hudTargetName">Detecting cursor...</span>
         </div>
-        <button type="button" class="hud-target-pick-btn" id="hudPickBoxBtn" title="Click to manually pick exam editor / cursor box">Pick Box</button>
+        <button type="button" class="hud-target-pick-btn" id="hudPickBoxBtn" title="Click to manually pick editor / input box">Pick Box</button>
       </div>
-      <div class="hud-modes-wrap">
-        <span class="hud-control-label">Mode:</span>
-        <button type="button" class="hud-mode-pill active" data-mode="line">Line</button>
-        <button type="button" class="hud-mode-pill" data-mode="character">Char</button>
-        <button type="button" class="hud-mode-pill" data-mode="word">Word</button>
-        <button type="button" class="hud-mode-pill" data-mode="paragraph">Para</button>
-        <button type="button" class="hud-mode-pill" data-mode="instant">Instant</button>
+      <div class="hud-control-row">
+        <span class="hud-control-label">Mode</span>
+        <div class="hud-modes-wrap">
+          <button type="button" class="hud-mode-pill active" data-mode="line">Line</button>
+          <button type="button" class="hud-mode-pill" data-mode="character">Char</button>
+          <button type="button" class="hud-mode-pill" data-mode="word">Word</button>
+          <button type="button" class="hud-mode-pill" data-mode="paragraph">Para</button>
+          <button type="button" class="hud-mode-pill" data-mode="instant">Instant</button>
+        </div>
       </div>
-      <div class="hud-speeds-wrap">
-        <span class="hud-control-label">Speed:</span>
-        <button type="button" class="hud-speed-pill" data-speed="100">100</button>
-        <button type="button" class="hud-speed-pill" data-speed="200">200</button>
-        <button type="button" class="hud-speed-pill" data-speed="500">500</button>
-        <button type="button" class="hud-speed-pill" data-speed="1000">1000</button>
-        <button type="button" class="hud-speed-pill" data-speed="2500">2500</button>
-        <button type="button" class="hud-speed-pill active" data-speed="5000">5000</button>
-        <button type="button" class="hud-speed-pill" data-speed="instant">Instant</button>
+      <div class="hud-control-row">
+        <span class="hud-control-label">Speed</span>
+        <div class="hud-speeds-wrap">
+          <button type="button" class="hud-speed-pill" data-speed="100">100</button>
+          <button type="button" class="hud-speed-pill" data-speed="200">200</button>
+          <button type="button" class="hud-speed-pill" data-speed="500">500</button>
+          <button type="button" class="hud-speed-pill" data-speed="1000">1k</button>
+          <button type="button" class="hud-speed-pill" data-speed="2500">2.5k</button>
+          <button type="button" class="hud-speed-pill active" data-speed="5000">5k</button>
+          <button type="button" class="hud-speed-pill" data-speed="instant">Max</button>
+        </div>
       </div>
       <div class="hud-action-buttons">
-        <button type="button" class="hud-type-btn hud-btn-instant-paste" id="hudInstantPasteBtn">PASTE NOW (Instant)</button>
-        <button type="button" class="hud-type-btn" id="hudStartTypeBtn">AUTO-TYPE (Stealth)</button>
+        <button type="button" class="hud-type-btn hud-btn-instant-paste" id="hudInstantPasteBtn">Paste Now</button>
+        <button type="button" class="hud-type-btn" id="hudStartTypeBtn">Start Auto-Type</button>
       </div>
       <div class="hud-footer">
-        <span>Exam Shield: Active (Tab-blur protected)</span>
+        <span>Exam Shield Active</span>
         <span>Hide: Alt+H / Esc</span>
       </div>
     </div>
@@ -2171,10 +2242,25 @@ function createStealthHUD() {
   // Panic button
   stealthShadow.getElementById('hudPanicBtn')?.addEventListener('click', hideStealthHUD);
 
+  let hudToastTimer = null;
+  function showHudToast(msg, isOk = false) {
+    const t = stealthShadow.getElementById('hudToast');
+    if (!t) return;
+    t.textContent = msg;
+    t.className = isOk ? 'hud-toast hud-toast--ok' : 'hud-toast';
+    t.style.display = 'block';
+    clearTimeout(hudToastTimer);
+    hudToastTimer = setTimeout(() => {
+      if (t) t.style.display = 'none';
+    }, 2800);
+  }
+
   // Camouflage title button
   let isCamo = false;
-  stealthShadow.getElementById('hudCamouflageBtn')?.addEventListener('click', () => {
+  const camoBtn = stealthShadow.getElementById('hudCamouflageBtn');
+  camoBtn?.addEventListener('click', () => {
     isCamo = !isCamo;
+    camoBtn.classList.toggle('active', isCamo);
     const title = stealthShadow.getElementById('hudTitleText');
     if (title) {
       title.textContent = isCamo ? 'Diagnostic Assistant' : 'SmartPaste Stealth';
@@ -2191,12 +2277,44 @@ function createStealthHUD() {
         promptInput.style.borderColor = '#10b981';
         setTimeout(() => { if (promptInput) promptInput.style.borderColor = ''; }, 1200);
       }
+      showHudToast('Question grabbed from page.', true);
       return;
     }
-    alert('Please highlight the question text on page first, then click Grab!');
+    showHudToast('Highlight the question text on the page first, then click Grab.');
   });
 
-  // Solve with Gemini AI
+  // Solve with Gemini AI (Sub-Second Hedged Streaming)
+  function streamViaBackground(payload, onChunk) {
+    return new Promise((resolve) => {
+      try {
+        const port = chrome.runtime.connect({ name: 'gemini-stream' });
+        let settled = false;
+        port.onMessage.addListener((msg) => {
+          if (msg.type === 'chunk' && msg.text && onChunk) {
+            onChunk(msg.text, msg.model);
+          } else if (msg.type === 'done' && !settled) {
+            settled = true;
+            try { port.disconnect(); } catch {}
+            resolve(msg);
+          }
+        });
+        port.onDisconnect.addListener(() => {
+          if (!settled) {
+            settled = true;
+            chrome.runtime.sendMessage({ action: 'generateAI', ...payload }).then(resolve).catch((err) => {
+              resolve({ success: false, error: err?.message || 'Connection closed' });
+            });
+          }
+        });
+        port.postMessage({ action: 'streamAI', ...payload });
+      } catch (e) {
+        chrome.runtime.sendMessage({ action: 'generateAI', ...payload }).then(resolve).catch((err) => {
+          resolve({ success: false, error: err?.message || 'Failed to contact background worker' });
+        });
+      }
+    });
+  }
+
   stealthShadow.getElementById('hudSolveBtn')?.addEventListener('click', async () => {
     const promptInput = stealthShadow.getElementById('hudPromptInput');
     const solveBtn = stealthShadow.getElementById('hudSolveBtn');
@@ -2204,7 +2322,7 @@ function createStealthHUD() {
     const prompt = promptInput ? promptInput.value.trim() : '';
 
     if (!prompt) {
-      alert('Please enter or grab a question first!');
+      showHudToast('Paste or grab a question first.');
       return;
     }
 
@@ -2214,28 +2332,35 @@ function createStealthHUD() {
     }
     if (solutionBox) {
       solutionBox.style.display = 'block';
-      solutionBox.textContent = 'Generating solution with Gemini AI...';
+      solutionBox.textContent = 'Fast-solving with Gemini...';
     }
 
     const manualLang = stealthShadow.getElementById('hudLangSelect')?.value || 'auto';
     const detectedLang = manualLang !== 'auto' ? manualLang : detectExamLanguage();
-    const langPrompt = detectedLang 
-      ? `The exam platform is set to ${detectedLang}. You MUST write the complete solution strictly in ${detectedLang}.` 
-      : 'Write the complete solution in clean, production-ready code.';
+    const t0 = Date.now();
 
     try {
-      const res = await chrome.runtime.sendMessage({
-        action: 'generateAI',
-        provider: 'gemini',
-        language: detectedLang || 'auto',
-        prompt: `${langPrompt}\nDo NOT include markdown fences, conversational chatter, or explanations. Output ONLY executable raw code ready to compile:\n\n${prompt}`
-      });
+      const res = await streamViaBackground(
+        {
+          provider: 'gemini',
+          language: detectedLang || 'auto',
+          style: 'concise',
+          prompt
+        },
+        (partialText) => {
+          let cleanPartial = partialText.replace(/^```[a-zA-Z0-9_-]*\s*\n?/m, '').replace(/\n?```\s*$/m, '').trim();
+          stealthLastSolution = cleanPartial;
+          if (solutionBox) solutionBox.textContent = cleanPartial;
+        }
+      );
 
       if (res && res.success && (res.reply || res.text)) {
         let clean = (res.reply || res.text).trim();
         clean = clean.replace(/^```[a-zA-Z0-9_-]*\s*\n?/m, '').replace(/\n?```\s*$/m, '').trim();
         stealthLastSolution = clean;
         if (solutionBox) solutionBox.textContent = stealthLastSolution;
+        const sec = ((res.elapsedMs || (Date.now() - t0)) / 1000).toFixed(2);
+        showHudToast(`Solved in ${sec}s (${res.model || 'gemini'})`, true);
       } else {
         const err = res?.error || 'Failed to generate solution. Check Gemini API key in Settings.';
         if (solutionBox) {
@@ -2375,7 +2500,7 @@ function createStealthHUD() {
     const textToPaste = stealthLastSolution || (promptInput ? promptInput.value.trim() : '');
 
     if (!textToPaste) {
-      alert('No solution or code to paste! Click Solve with Gemini first.');
+      showHudToast('Enter text or click Solve with Gemini first.');
       return;
     }
 
@@ -2388,7 +2513,7 @@ function createStealthHUD() {
     }
 
     if (!target) {
-      alert('No exam code editor or active cursor detected. Click "Pick Box" to click your editor first!');
+      showHudToast('No editor cursor detected. Click Pick Box first.');
       return;
     }
 
@@ -2426,7 +2551,7 @@ function createStealthHUD() {
     const textToType = stealthLastSolution || (promptInput ? promptInput.value.trim() : '');
 
     if (!textToType) {
-      alert('No solution or text to type! Click Solve with Gemini first.');
+      showHudToast('Enter text or click Solve with Gemini first.');
       return;
     }
 
@@ -2440,7 +2565,7 @@ function createStealthHUD() {
     }
 
     if (!target) {
-      alert('No exam code editor or active cursor detected. Click "Pick Box" to click your editor first!');
+      showHudToast('No editor cursor detected. Click Pick Box first.');
       return;
     }
 
