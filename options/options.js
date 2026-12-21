@@ -150,11 +150,14 @@ $('testGeminiKeyBtn')?.addEventListener('click', async () => {
   try {
     const res = await sendBG('testGeminiKey', { apiKey: key });
     if (res && res.success) {
+      if (key) {
+        await sendBG('saveSettings', { settings: { apiKeys: { gemini: key } } });
+      }
       if (statusEl) {
         statusEl.style.color = '#10b981';
-        statusEl.textContent = `Key valid! ${res.modelCount} Gemini models available (Top: ${res.topModel}).`;
+        statusEl.textContent = `Key valid & saved! ${res.modelCount} text/code models available (Top: ${res.topModel}).`;
       }
-      showToast('Gemini API key verified!', 'success');
+      showToast('Gemini API key verified & saved!', 'success');
     } else {
       if (statusEl) {
         statusEl.style.color = '#ef4444';

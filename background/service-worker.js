@@ -915,37 +915,44 @@ function isFatalAuthError(status, message = '') {
   return false;
 }
 
+function rankEligibleGeminiModels(data) {
+  const models = Array.isArray(data?.models) ? data.models : [];
+  const eligible = models
+    .filter((m) => {
+      const name = (m.name || '').replace(/^models\//, '');
+      const methods = m.supportedGenerationMethods || [];
+      if (!methods.includes('generateContent')) return false;
+      if (!name.startsWith('gemini-')) return false;
+      return !/(embedding|imagen|veo|tts|audio|dialog|robotics|computer-use|image-generation|image-preview|live|deep-research)/i.test(name);
+    })
+    .map((m) => m.name.replace(/^models\//, ''));
+
+  // Prefer stable, fast Flash text/code models first, then Pro models
+  eligible.sort((a, b) => {
+    const score = (n) => {
+      let s = 0;
+      if (n === 'gemini-2.5-flash') s += 30;
+      if (n === 'gemini-2.0-flash') s += 26;
+      if (n === 'gemini-2.5-flash-lite') s += 24;
+      if (n.includes('flash')) s += 20;
+      if (n.includes('lite')) s += 6;
+      if (n.includes('2.5')) s += 8;
+      if (n.includes('2.0')) s += 6;
+      if (n.includes('1.5')) s += 4;
+      if (/(exp|preview|latest|-\d{3}$)/i.test(n)) s -= 6;
+      return s;
+    };
+    return score(b) - score(a);
+  });
+  return eligible;
+}
+
 async function discoverGeminiModels(apiKey) {
   try {
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
     if (!res.ok) return [];
     const data = await safeParseJson(res);
-    const models = Array.isArray(data.models) ? data.models : [];
-    const eligible = models
-      .filter((m) => {
-        const name = (m.name || '').replace(/^models\//, '');
-        const methods = m.supportedGenerationMethods || [];
-        if (!methods.includes('generateContent')) return false;
-        if (!name.startsWith('gemini-')) return false;
-        return !/(embedding|imagen|veo|tts|robotics|computer-use|image-generation|live)/i.test(name);
-      })
-      .map((m) => m.name.replace(/^models\//, ''));
-
-    // Prefer fast, reliable Flash models first, then Pro models
-    eligible.sort((a, b) => {
-      const score = (n) => {
-        let s = 0;
-        if (n.includes('flash')) s += 20;
-        if (n.includes('lite')) s += 10;
-        if (n.includes('2.0')) s += 8;
-        if (n.includes('2.5')) s += 6;
-        if (n.includes('1.5')) s += 4;
-        if (n.includes('exp') || n.includes('preview')) s -= 5;
-        return s;
-      };
-      return score(b) - score(a);
-    });
-    return eligible;
+    return rankEligibleGeminiModels(data);
   } catch {
     return [];
   }
@@ -966,14 +973,11 @@ async function testGeminiKey(overrideKey = '') {
         error: data?.error?.message || `Key check failed (HTTP ${res.status})`
       };
     }
-    const models = (Array.isArray(data.models) ? data.models : [])
-      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map((m) => (m.name || '').replace(/^models\//, ''))
-      .filter((n) => n.startsWith('gemini-'));
+    const eligible = rankEligibleGeminiModels(data);
     return {
       success: true,
-      modelCount: models.length,
-      topModel: models[0] || 'gemini-2.5-flash'
+      modelCount: eligible.length,
+      topModel: eligible[0] || 'gemini-2.5-flash'
     };
   } catch (err) {
     return { success: false, error: err.message || 'Network error while testing Gemini key.' };

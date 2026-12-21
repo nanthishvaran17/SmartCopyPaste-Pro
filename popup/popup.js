@@ -2495,8 +2495,21 @@ async function startTyping() {
   loadDashboard();
 }
 
+function syncTypingConfirmSummary() {
+  if (selectedFieldIndex === null) return;
+  const mode = document.querySelector('input[name="typingMode"]:checked')?.value || 'character';
+  const speed = $('typingSpeedSlider')?.value || 60;
+  const text = $('typingText')?.value || '';
+  if ($('confirmMode')) $('confirmMode').textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+  if ($('confirmSpeed')) $('confirmSpeed').textContent = mode === 'instant' ? 'Instant (0 ms)' : `${speed} WPM`;
+  if ($('confirmChars')) $('confirmChars').textContent = text.length;
+}
+
 function initTyping() {
-  $('typingText')?.addEventListener('input', updateTypingCharCount);
+  $('typingText')?.addEventListener('input', () => {
+    updateTypingCharCount();
+    syncTypingConfirmSummary();
+  });
 
   // Speed Presets
   const presets = {
@@ -2530,7 +2543,24 @@ function initTyping() {
       const radio = document.querySelector(`input[name="typingMode"][value="${p.mode}"]`);
       if (radio) radio.checked = true;
 
+      syncTypingConfirmSummary();
       showToast(`Speed: ${p.tag}`, 'info');
+    });
+  });
+
+  $$('input[name="typingMode"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+      if (radio.checked) {
+        if (radio.value === 'instant') {
+          if ($('minDelay')) $('minDelay').value = 0;
+          if ($('maxDelay')) $('maxDelay').value = 0;
+          if ($('speedTag')) $('speedTag').textContent = 'Instant (0 ms)';
+        } else {
+          const wpm = parseInt($('typingSpeedSlider')?.value || 60, 10);
+          if ($('speedTag')) $('speedTag').textContent = `${wpm} WPM`;
+        }
+        syncTypingConfirmSummary();
+      }
     });
   });
 
@@ -2604,9 +2634,24 @@ function initTyping() {
   });
 
   $('typingSpeedSlider')?.addEventListener('input', (e) => {
-    if ($('typingSpeedValue')) $('typingSpeedValue').textContent = e.target.value;
+    const wpm = parseInt(e.target.value, 10) || 60;
+    if ($('typingSpeedValue')) $('typingSpeedValue').textContent = wpm;
     $$('.preset-btn').forEach((b) => b.classList.remove('active'));
-    if ($('speedTag')) $('speedTag').textContent = `${e.target.value} WPM`;
+    if ($('speedTag')) $('speedTag').textContent = `${wpm} WPM`;
+
+    // Keep min/max human delay aligned with the chosen WPM
+    const avgMs = Math.round(60000 / Math.max(10, wpm * 5));
+    const nextMin = wpm >= 2500 ? 0 : Math.max(0, Math.round(avgMs * 0.45));
+    const nextMax = wpm >= 5000 ? 0 : (wpm >= 2500 ? 1 : Math.max(1, Math.round(avgMs * 1.45)));
+    if ($('minDelay')) $('minDelay').value = nextMin;
+    if ($('maxDelay')) $('maxDelay').value = nextMax;
+
+    const currentMode = document.querySelector('input[name="typingMode"]:checked')?.value;
+    if (currentMode === 'instant') {
+      const charRadio = document.querySelector('input[name="typingMode"][value="character"]');
+      if (charRadio) charRadio.checked = true;
+    }
+    syncTypingConfirmSummary();
   });
 
   $('detectFieldsBtn')?.addEventListener('click', detectFields);
@@ -2867,10 +2912,60 @@ async function loadSettings() {
 }
 
 function initSettings() {
+  const autoSaveField = (updates, toastMsg = 'Preference updated') => {
+    sendBG('saveSettings', { settings: updates }).then((res) => {
+      if (res && res.success) showToast(toastMsg, 'success', 1500);
+    }).catch(() => {});
+  };
+
   $('settingTheme')?.addEventListener('change', (e) => {
     const next = e.target.value === 'light' ? 'light' : 'dark';
     applyTheme(next);
-    sendBG('saveSettings', { settings: { theme: next } }).catch(() => {});
+    autoSaveField({ theme: next }, `Theme: ${next}`);
+  });
+
+  $('settingGeminiModel')?.addEventListener('change', (e) => {
+    const val = e.target.value || 'auto';
+    if ($('easyAiModel')) $('easyAiModel').value = val;
+    if ($('aiModelSelect')) $('aiModelSelect').value = val;
+    autoSaveField({ geminiModel: val }, 'Gemini model saved');
+  });
+
+  $('settingAiLanguage')?.addEventListener('change', (e) => {
+    const val = e.target.value || 'auto';
+    if ($('easyAiLang')) $('easyAiLang').value = val;
+    if ($('aiLangSelect')) $('aiLangSelect').value = val;
+    autoSaveField({ aiLanguage: val }, `Language: ${val}`);
+  });
+
+  $('settingAiStyle')?.addEventListener('change', (e) => {
+    const val = e.target.value || 'code-only';
+    if ($('aiStyleSelect')) $('aiStyleSelect').value = val;
+    autoSaveField({ aiStyle: val }, 'AI output style saved');
+  });
+
+  $('settingAutoDetect')?.addEventListener('change', (e) => {
+    autoSaveField({ autoDetectQuestions: e.target.checked === true });
+  });
+
+  $('settingTypingMode')?.addEventListener('change', (e) => {
+    autoSaveField({ typingMode: e.target.value || 'character' });
+  });
+
+  $('settingPauseParagraph')?.addEventListener('change', (e) => {
+    autoSaveField({ pauseAfterParagraph: e.target.checked === true });
+  });
+
+  $('settingMaxItems')?.addEventListener('change', (e) => {
+    const val = Math.max(10, Math.min(1000, parseInt(e.target.value, 10) || 200));
+    e.target.value = val;
+    autoSaveField({ maxClipboardItems: val });
+  });
+
+  $('settingTypingSpeed')?.addEventListener('change', (e) => {
+    const val = Math.max(10, Math.min(15000, parseInt(e.target.value, 10) || 60));
+    e.target.value = val;
+    autoSaveField({ typingSpeed: val });
   });
 
   $('toggleGeminiKeyBtn')?.addEventListener('click', () => {
@@ -2895,11 +2990,14 @@ function initSettings() {
     try {
       const res = await sendBG('testGeminiKey', { apiKey: key });
       if (res && res.success) {
+        if (key) {
+          await sendBG('saveSettings', { settings: { apiKeys: { gemini: key } } });
+        }
         if (statusEl) {
           statusEl.className = 'gemini-test-status gemini-test-status--ok';
-          statusEl.textContent = `Key valid! ${res.modelCount} Gemini models available (Top: ${res.topModel}).`;
+          statusEl.textContent = `Key valid & saved! ${res.modelCount} text/code models available (Top: ${res.topModel}).`;
         }
-        showToast('Gemini key verified!', 'success');
+        showToast('Gemini key verified & saved!', 'success');
       } else {
         if (statusEl) {
           statusEl.className = 'gemini-test-status gemini-test-status--err';
