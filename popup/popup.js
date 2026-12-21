@@ -1179,6 +1179,7 @@ function initAI() {
     if (headerBtn) headerBtn.classList.toggle('active', nextVisible);
     if (nextVisible) {
       syncAndCheckGeminiKey();
+      sendBG('warmupAI').catch(() => {});
       setTimeout(() => {
         aiCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
         $('aiPrompt')?.focus();
@@ -1261,7 +1262,21 @@ function initAI() {
   });
 
   async function runGeminiStudioPrompt(promptOverride = null) {
-    const prompt = (promptOverride !== null ? promptOverride : $('aiPrompt')?.value || '').trim();
+    let prompt = (promptOverride !== null ? promptOverride : $('aiPrompt')?.value || '').trim();
+    const chipPrefixOnly = /^(Solve this question step-by-step or provide the complete working code:|Find and fix all bugs in this code and output the clean working code:|Optimize this code for best time and space complexity and output the clean code:|Explain this code clearly, point out any edge cases, and show the clean improved version:|Select the exact correct MCQ option and give a 1-line explanation:|Summarize the following content into clear, concise bullet points:|Rewrite and polish this text to sound natural, professional, and clear:|Clean this code and remove all comments without changing logic:)$/i.test(prompt);
+
+    if (chipPrefixOnly) {
+      const sourceDraft = $('easyTextInput')?.value?.trim();
+      if (sourceDraft) {
+        prompt = `${prompt}\n\n${sourceDraft}`;
+        if ($('aiPrompt')) $('aiPrompt').value = prompt;
+      } else {
+        showToast('Paste or enter your actual question after the prompt first!', 'warning');
+        $('aiPrompt')?.focus();
+        return;
+      }
+    }
+
     if (!prompt) {
       showToast('Please enter a question or prompt for Gemini.', 'warning');
       return;
@@ -3312,6 +3327,66 @@ function initSettings() {
   });
 }
 
+const WELCOME_TOUR_VERSION = '2.0.0';
+
+function openWelcomeTour() {
+  const modal = $('welcomeTourModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeWelcomeTour(markSeen = true) {
+  const modal = $('welcomeTourModal');
+  if (modal) modal.style.display = 'none';
+  if (markSeen) {
+    chrome.storage.local.set({ spp_whats_new_version: WELCOME_TOUR_VERSION }).catch(() => {});
+  }
+}
+
+function initWelcomeTour() {
+  $('headerGuideBtn')?.addEventListener('click', openWelcomeTour);
+  $('openFeatureGuideBtn')?.addEventListener('click', openWelcomeTour);
+  $('closeWelcomeTourModal')?.addEventListener('click', () => closeWelcomeTour(true));
+  $('startUsingTourBtn')?.addEventListener('click', () => closeWelcomeTour(true));
+
+  $('welcomeTourModal')?.addEventListener('click', (e) => {
+    if (e.target === $('welcomeTourModal')) closeWelcomeTour(true);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const modal = $('welcomeTourModal');
+    if (e.key === 'Escape' && modal && modal.style.display !== 'none') {
+      closeWelcomeTour(true);
+    }
+  });
+
+  $$('[data-tour-nav]').forEach((item) => {
+    item.addEventListener('click', () => {
+      const target = item.dataset.tourNav;
+      closeWelcomeTour(true);
+      if (target === 'gemini') {
+        navigateTo('dashboard');
+        const aiCard = $('aiAssistantCard');
+        if (aiCard) {
+          aiCard.classList.add('visible');
+          $('headerAIBtn')?.classList.add('active');
+          setTimeout(() => {
+            aiCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            $('aiPrompt')?.focus();
+          }, 80);
+        }
+      } else if (target) {
+        navigateTo(target);
+      }
+    });
+  });
+
+  chrome.storage.local.get(['spp_whats_new_version'], (data) => {
+    if (!data || data.spp_whats_new_version !== WELCOME_TOUR_VERSION) {
+      openWelcomeTour();
+    }
+  });
+}
+
 // ─── Entry Point ──────────────────────────────────────────────────────────────
 async function init() {
   initTheme();
@@ -3325,6 +3400,8 @@ async function init() {
   initTyping();
   initHistory();
   initSettings();
+  initWelcomeTour();
+  sendBG('warmupAI').catch(() => {});
   await loadDashboard();
 }
 

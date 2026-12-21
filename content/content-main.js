@@ -1040,7 +1040,11 @@ function sendProgress(data) {
   } else if (data.status === 'stopped') {
     removeFloatingTyper('Stopped!');
   }
-  chrome.runtime.sendMessage({ action: 'typingProgress', ...data }).catch(() => {});
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id) {
+    try {
+      chrome.runtime.sendMessage({ action: 'typingProgress', ...data }).catch(() => {});
+    } catch (e) {}
+  }
 }
 
 // ─── Floating On-Screen Typer Badge ───────────────────────────────────────────
@@ -1965,6 +1969,33 @@ function createStealthHUD() {
       word-break: break-word;
       display: none;
     }
+    .hud-solution-box--error {
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.08);
+      color: #fca5a5;
+    }
+    .hud-refresh-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .hud-refresh-btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 5px;
+      padding: 4px 10px;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .hud-refresh-btn:hover {
+      background: #1d4ed8;
+    }
     .hud-toast {
       display: none;
       padding: 5px 9px;
@@ -2164,7 +2195,7 @@ function createStealthHUD() {
         </select>
         <button type="button" class="hud-btn-primary" id="hudSolveBtn">Solve with Gemini</button>
       </div>
-      <textarea class="hud-textarea" id="hudPromptInput" placeholder="Paste or grab question from the page..."></textarea>
+      <textarea class="hud-textarea" id="hudPromptInput" spellcheck="false" placeholder="Paste or grab question from the page..."></textarea>
       <div class="hud-solution-box" id="hudSolutionBox"></div>
       <div class="hud-toast" id="hudToast"></div>
       <div class="hud-target-row">
@@ -2284,8 +2315,19 @@ function createStealthHUD() {
   });
 
   // Solve with Gemini AI (Sub-Second Hedged Streaming)
+  function isExtensionContextAlive() {
+    return typeof chrome !== 'undefined' && !!chrome.runtime && !!chrome.runtime.id;
+  }
+
   function streamViaBackground(payload, onChunk) {
     return new Promise((resolve) => {
+      if (!isExtensionContextAlive()) {
+        return resolve({
+          success: false,
+          contextInvalidated: true,
+          error: 'Extension was updated or reloaded. Refresh this page to reconnect.'
+        });
+      }
       try {
         const port = chrome.runtime.connect({ name: 'gemini-stream' });
         let settled = false;
@@ -2301,18 +2343,89 @@ function createStealthHUD() {
         port.onDisconnect.addListener(() => {
           if (!settled) {
             settled = true;
+            if (!isExtensionContextAlive()) {
+              return resolve({
+                success: false,
+                contextInvalidated: true,
+                error: 'Extension was updated or reloaded. Refresh this page to reconnect.'
+              });
+            }
             chrome.runtime.sendMessage({ action: 'generateAI', ...payload }).then(resolve).catch((err) => {
-              resolve({ success: false, error: err?.message || 'Connection closed' });
+              const msg = err?.message || 'Connection closed';
+              resolve({
+                success: false,
+                contextInvalidated: msg.toLowerCase().includes('context invalidated'),
+                error: msg
+              });
             });
           }
         });
         port.postMessage({ action: 'streamAI', ...payload });
       } catch (e) {
+        const em = e?.message || '';
+        if (!isExtensionContextAlive() || em.toLowerCase().includes('context invalidated')) {
+          return resolve({
+            success: false,
+            contextInvalidated: true,
+            error: 'Extension was updated or reloaded. Refresh this page to reconnect.'
+          });
+        }
         chrome.runtime.sendMessage({ action: 'generateAI', ...payload }).then(resolve).catch((err) => {
-          resolve({ success: false, error: err?.message || 'Failed to contact background worker' });
+          const msg = err?.message || 'Failed to contact background worker';
+          resolve({
+            success: false,
+            contextInvalidated: msg.toLowerCase().includes('context invalidated'),
+            error: msg
+          });
         });
       }
     });
+  }
+
+  function renderHudSolutionError(solutionBox, err, contextInvalidated = false) {
+    if (!solutionBox) return;
+    solutionBox.style.display = 'block';
+    solutionBox.classList.add('hud-solution-box--error');
+
+    if (contextInvalidated || String(err).toLowerCase().includes('context invalidated')) {
+      solutionBox.innerHTML = `
+        <div class="hud-refresh-row">
+          <span>Extension was reloaded. Refresh this tab to reconnect Gemini.</span>
+          <button type="button" class="hud-refresh-btn" id="hudRefreshTabBtn">Refresh Page</button>
+        </div>
+      `;
+      stealthShadow.getElementById('hudRefreshTabBtn')?.addEventListener('click', () => {
+        window.location.reload();
+      });
+      return;
+    }
+
+    if (String(err).toLowerCase().includes('api key') || String(err).toLowerCase().includes('missing')) {
+      solutionBox.innerHTML = `
+        <div style="margin-bottom: 6px;">Gemini API key missing on this computer.</div>
+        <div style="display: flex; gap: 5px;">
+          <input type="password" id="hudInlineApiKey" placeholder="Paste Gemini API key (AIzaSy...)" style="flex: 1; background: #0f172a; border: 1px solid #3b82f6; border-radius: 4px; color: #fff; padding: 4px 8px; font-size: 11px;">
+          <button type="button" id="hudSaveInlineKeyBtn" style="background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">Save</button>
+        </div>
+      `;
+      const saveBtnEl = stealthShadow.getElementById('hudSaveInlineKeyBtn');
+      const keyInputEl = stealthShadow.getElementById('hudInlineApiKey');
+      saveBtnEl?.addEventListener('click', async () => {
+        const newKey = keyInputEl?.value?.trim();
+        if (!newKey) return;
+        saveBtnEl.textContent = 'Saving...';
+        await chrome.runtime.sendMessage({
+          action: 'saveSettings',
+          settings: { apiKeys: { gemini: newKey } }
+        });
+        solutionBox.classList.remove('hud-solution-box--error');
+        solutionBox.textContent = 'Key saved! Retrying Gemini...';
+        stealthShadow.getElementById('hudSolveBtn')?.click();
+      });
+      return;
+    }
+
+    solutionBox.textContent = 'Error: ' + err;
   }
 
   stealthShadow.getElementById('hudSolveBtn')?.addEventListener('click', async () => {
@@ -2332,6 +2445,7 @@ function createStealthHUD() {
     }
     if (solutionBox) {
       solutionBox.style.display = 'block';
+      solutionBox.classList.remove('hud-solution-box--error');
       solutionBox.textContent = 'Fast-solving with Gemini...';
     }
 
@@ -2350,7 +2464,10 @@ function createStealthHUD() {
         (partialText) => {
           let cleanPartial = partialText.replace(/^```[a-zA-Z0-9_-]*\s*\n?/m, '').replace(/\n?```\s*$/m, '').trim();
           stealthLastSolution = cleanPartial;
-          if (solutionBox) solutionBox.textContent = cleanPartial;
+          if (solutionBox) {
+            solutionBox.classList.remove('hud-solution-box--error');
+            solutionBox.textContent = cleanPartial;
+          }
         }
       );
 
@@ -2358,40 +2475,18 @@ function createStealthHUD() {
         let clean = (res.reply || res.text).trim();
         clean = clean.replace(/^```[a-zA-Z0-9_-]*\s*\n?/m, '').replace(/\n?```\s*$/m, '').trim();
         stealthLastSolution = clean;
-        if (solutionBox) solutionBox.textContent = stealthLastSolution;
+        if (solutionBox) {
+          solutionBox.classList.remove('hud-solution-box--error');
+          solutionBox.textContent = stealthLastSolution;
+        }
         const sec = ((res.elapsedMs || (Date.now() - t0)) / 1000).toFixed(2);
         showHudToast(`Solved in ${sec}s (${res.model || 'gemini'})`, true);
       } else {
         const err = res?.error || 'Failed to generate solution. Check Gemini API key in Settings.';
-        if (solutionBox) {
-          if (err.toLowerCase().includes('api key') || err.toLowerCase().includes('missing')) {
-            solutionBox.innerHTML = `
-              <div style="color: #f87171; margin-bottom: 6px;">Gemini API key missing on this computer!</div>
-              <div style="display: flex; gap: 5px;">
-                <input type="password" id="hudInlineApiKey" placeholder="Paste Gemini API key (AIzaSy...)" style="flex: 1; background: #0f172a; border: 1px solid #3b82f6; border-radius: 4px; color: #fff; padding: 4px 8px; font-size: 11px;">
-                <button type="button" id="hudSaveInlineKeyBtn" style="background: #2563eb; color: #fff; border: none; border-radius: 4px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">Save</button>
-              </div>
-            `;
-            const saveBtnEl = stealthShadow.getElementById('hudSaveInlineKeyBtn');
-            const keyInputEl = stealthShadow.getElementById('hudInlineApiKey');
-            saveBtnEl?.addEventListener('click', async () => {
-              const newKey = keyInputEl?.value?.trim();
-              if (!newKey) return;
-              saveBtnEl.textContent = 'Saving...';
-              await chrome.runtime.sendMessage({
-                action: 'saveSettings',
-                settings: { apiKeys: { gemini: newKey } }
-              });
-              solutionBox.textContent = 'Key saved! Retrying Gemini...';
-              stealthShadow.getElementById('hudSolveBtn')?.click();
-            });
-          } else {
-            solutionBox.textContent = 'Error: ' + err;
-          }
-        }
+        renderHudSolutionError(solutionBox, err, !!res?.contextInvalidated);
       }
     } catch (err) {
-      if (solutionBox) solutionBox.textContent = 'Error: ' + err.message;
+      renderHudSolutionError(solutionBox, err?.message || 'Unknown error');
     } finally {
       if (solveBtn) {
         solveBtn.disabled = false;
@@ -2616,6 +2711,9 @@ function showStealthHUD() {
   if (stealthHost) {
     stealthHost.style.display = 'block';
     updateHUDTargetStatus();
+    try {
+      chrome.runtime.sendMessage({ action: 'warmupAI' }).catch(() => {});
+    } catch (e) {}
   }
 }
 

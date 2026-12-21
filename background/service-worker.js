@@ -263,6 +263,8 @@ async function handleMessage(message, sender) {
     }
     case 'testGeminiKey':
       return testGeminiKey(message.apiKey);
+    case 'warmupAI':
+      return warmupAI();
     case 'openAIWeb':
       return openAIWeb(message.provider || 'gemini', message.text);
     case 'toggleHUDInTab': {
@@ -534,13 +536,27 @@ async function handleMainWorldAction(message, sender) {
   }
 }
 
-// ─── Settings ─────────────────────────────────────────────────────────────────
+// ─── Settings (In-Memory Cached for 0ms AI Lookup) ───────────────────────────
+let cachedSettings = null;
+
+if (chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[STORAGE_KEYS.SETTINGS]) {
+      cachedSettings = null;
+    }
+  });
+}
+
 async function getSettings() {
+  if (cachedSettings) {
+    return { success: true, settings: cachedSettings };
+  }
   const result = await chrome.storage.local.get(STORAGE_KEYS.SETTINGS);
   const settings = result[STORAGE_KEYS.SETTINGS] || { ...DEFAULT_SETTINGS };
   if (!settings.apiKeys) {
     settings.apiKeys = { ...DEFAULT_SETTINGS.apiKeys };
   }
+  cachedSettings = settings;
   return { success: true, settings };
 }
 
@@ -557,6 +573,7 @@ async function saveSettings(settings) {
       ...(incoming.apiKeys || {})
     }
   };
+  cachedSettings = merged;
   await chrome.storage.local.set({ [STORAGE_KEYS.SETTINGS]: merged });
   return { success: true, settings: merged };
 }
@@ -1046,17 +1063,52 @@ function setCachedAI(cacheKey, value) {
   aiResponseCache.set(cacheKey, value);
 }
 
+let lastWarmupAt = 0;
+
+async function warmupAI() {
+  const now = Date.now();
+  if (now - lastWarmupAt < 90000) return { success: true, skipped: true };
+  lastWarmupAt = now;
+  try {
+    const res = await getSettings();
+    const key = (res?.settings?.apiKeys?.gemini || '').trim();
+    if (!key) return { success: true, noKey: true };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 3000);
+    await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash?key=${encodeURIComponent(key)}`, {
+      method: 'GET',
+      signal: ctrl.signal
+    }).catch(() => {});
+    clearTimeout(timer);
+  } catch {}
+  return { success: true };
+}
+
+function isComplexCodingPrompt(prompt) {
+  const p = String(prompt || '');
+  if (p.length >= 220) return true;
+  return /\b(constraints|input format|output format|sample input|time complexity|space complexity|dynamic programming|binary tree|linked list|graph|dijkstra|bfs|dfs|recursion|sql|join|exception|stacktrace|traceback)\b/i.test(p) ||
+    /^[A-D][\.\)]\s/m.test(p);
+}
+
 function buildGeminiRequestBody(model, effectiveSystemPrompt, prompt, allowThinkingConfig = true) {
   const is25 = /^gemini-2\.5/i.test(model);
+  const isLite = /lite/i.test(model);
   const isPro = /pro/i.test(model);
   const generationConfig = {
-    temperature: 0.15,
-    topP: 0.9,
+    temperature: 0.05,
+    topP: 0.85,
     maxOutputTokens: 4096
   };
   if (allowThinkingConfig && is25) {
-    // Zero thinking budget on Flash gives sub-second responses; light budget on Pro keeps speed + reasoning
-    generationConfig.thinkingConfig = { thinkingBudget: isPro ? 512 : 0 };
+    if (isPro) {
+      generationConfig.thinkingConfig = { thinkingBudget: 1024 };
+    } else if (isLite) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    } else {
+      // 2.5 Flash: 0 thinking on quick questions for sub-second speed; 256 micro-reasoning on hard coding/MCQ tasks
+      generationConfig.thinkingConfig = { thinkingBudget: isComplexCodingPrompt(prompt) ? 256 : 0 };
+    }
   }
   return {
     systemInstruction: { parts: [{ text: effectiveSystemPrompt }] },
@@ -1204,7 +1256,9 @@ function buildGeminiSystemPrompt(settings, options = {}) {
   const style = options.style || settings.aiStyle || 'code-only';
 
   const parts = [
-    'You are Gemini inside SmartPaste Pro. Return accurate, production-ready answers immediately.'
+    'You are an expert competitive programmer, software engineer, and exam solver inside SmartPaste Pro. ' +
+    'Solve the exact problem with 100% accuracy: handle all edge cases, constraints, integer overflow (use long/BigInteger when needed), complete imports, and exact input/output format. ' +
+    'Never invent dummy placeholders when a real question is asked.'
   ];
 
   if (language) {
@@ -1288,7 +1342,8 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
     return callGeminiModel(model, key, effectiveSystemPrompt, prompt, true, externalControllers, signal);
   };
 
-  // Hedged Fast-Race on top 2 models when in Auto mode: if primary takes >600ms, launch backup in parallel
+  // Hedged Fast-Race on top 2 models when in Auto mode (220ms simple / 420ms complex)
+  const hedgeDelayMs = isComplexCodingPrompt(prompt) ? 420 : 220;
   if (effectiveModelPref === 'auto' && staticCandidates.length >= 2) {
     const firstModel = staticCandidates[0];
     const secondModel = staticCandidates[1];
@@ -1376,7 +1431,7 @@ async function runFastGeminiPipeline(prompt, systemPrompt = '', options = {}, on
           secondStarted = true;
           launch(secondModel, ctrl2, ctrl1);
         }
-      }, 600);
+      }, hedgeDelayMs);
     });
 
     if (winner) {
