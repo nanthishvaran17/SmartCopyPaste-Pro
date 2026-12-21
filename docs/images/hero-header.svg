@@ -57,10 +57,10 @@
   </text>
 
   <!-- Bottom Typing Indicator Bar -->
-  <rect x="210" y="138" width="480" height="26" rx="7" fill="#080d1a" stroke="#1e293b" stroke-width="1" />
-  <text x="228" y="155" fill="#38bdf8" font-family="Consolas, monospace" font-size="11.5" font-weight="700">$</text>
-  <text x="242" y="155" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11.5">Alt+S  -&gt;  Grab LeetCode  -&gt;  Gemini 2.5 O(N)  -&gt;  Monaco Paste</text>
-  <rect x="664" y="145" width="7" height="13" rx="1.5" fill="#10b981">
+  <rect x="223" y="138" width="454" height="26" rx="7" fill="#080d1a" stroke="#1e293b" stroke-width="1" />
+  <text x="239" y="155" fill="#38bdf8" font-family="Consolas, monospace" font-size="11.5" font-weight="700">$</text>
+  <text x="253" y="155" fill="#e2e8f0" font-family="Consolas, monospace" font-size="11.5">Alt+S  &#x2192;  Grab LeetCode  &#x2192;  Gemini 2.5 O(N)  &#x2192;  Monaco Paste</text>
+  <rect x="653" y="145" width="7" height="13" rx="1.5" fill="#10b981">
     <animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite" />
   </rect>
 </svg>

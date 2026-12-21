@@ -18,10 +18,6 @@
   <a href="#ecosystem--verification">Desktop &amp; Tests</a>
 </p>
 
-<p align="center">
-  <img src="docs/images/hero-banner.jpg" alt="SmartPaste Pro Workspace Preview" width="640" />
-</p>
-
 ---
 
 ## Live Pipeline
